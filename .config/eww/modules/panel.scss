@@ -55,19 +55,17 @@ decoration, window decoration, .background, .csd {
 }
 
 .ring-box { min-width: 64px; min-height: 64px; }
-.ring     { min-width: 64px; min-height: 64px; background-color: $track; }
 
 .stat-icon { font-family: "Material Symbols Rounded", "Material Symbols Outlined", "Material Icons"; font-size: 24px; }
 .stat-val  { font-size: 14px; font-weight: 500; color: $text-soft; }
 
-// color = progreso, background-color = pista
-.stat.cpu .ring { color: $red; }
-.stat.ram .ring { color: $red; }
-.stat.bat .ring { color: $red; }
 
 .stat.cpu .stat-icon { color: $white; }
 .stat.ram .stat-icon { color: $white; }
 .stat.bat .stat-icon { color: $white; }
+
+// Sin dato (por ejemplo, mouse en modo 2.4G): todo atenuado
+.stat-off .stat-icon, .stat-off .stat-val { color: $mute; }
 
 // Slider de volumen
 .vol {

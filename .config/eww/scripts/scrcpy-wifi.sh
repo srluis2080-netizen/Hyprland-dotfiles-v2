@@ -6,7 +6,7 @@
 # Requiere: android-tools (adb), scrcpy. Recomendado: nmap (plan B si falla mDNS).
 # En el movil (Android 11+): Opciones de desarrollador > Depuracion inalambrica.
 
-PHONE_IP=""                  # opcional: IP fija del movil (si esta vacio se detecta)
+PHONE_IP="192.168.100.243"                  # opcional: IP fija del movil (si esta vacio se detecta)
 PHONE_PORT=""                # opcional: puerto fijo (p. ej. 5555 tras "adb tcpip 5555"). Con IP y puerto fijos no se busca nada
 ADB_PORT_RANGE="30000-50000" # rango donde Android pone el puerto de depuracion inalambrica
 TITLE="Movil"

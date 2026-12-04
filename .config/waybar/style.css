@@ -2,16 +2,9 @@
    Waybar - estilo Material You (paleta fija)
    Chips tonales redondeados, sin bordes, estado activo en rojo.
    ========================================================== */
+@import "colors.css"; 
 
 /* ---------- PALETA ---------- */
-@define-color accent_rojo #d71921;
-@define-color accent_blanco #f2f2f2;
-@define-color accent_gris #8c8c8c;
-@define-color accent_gris_oscuro #4a4a4a;
-@define-color accent_negro_claro #2a2a2a;
-@define-color accent_negro #1a1a1a;
-@define-color accent_superficie #0e0e0e;
-@define-color accent_negro_negrisimo #000000;
 
 /* ---------- RESET ---------- */
 * {
@@ -256,3 +249,14 @@ tooltip label {
     color: @accent_blanco;
     padding: 2px 6px;
 }
+
+#custom-kdeconnect {
+    background-color: @accent_negro;
+    color: @accent_blanco;
+    border-radius: 90px;
+    padding: 6;
+    margin: 4;
+
+    }
+
+

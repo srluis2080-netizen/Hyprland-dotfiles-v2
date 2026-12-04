@@ -3,8 +3,9 @@
 (defpoll fecha   :interval "60s" `LC_TIME=es_ES.UTF-8 date "+%A, %d de %B"`)
 (defpoll cpu :interval "3s" `$HOME/.config/eww/scripts/cpu.sh`)
 (defpoll ram     :interval "5s"  `free | awk '/Mem/ {print int($3/$2*100)}'`)
-(defpoll bateria_bt :interval "30s"
-  `bluetoothctl info 86:7B:87:2B:62:F3 | awk -F '[()]' '/Battery Percentage/ {print $2}' || echo 0`)
+;; Bateria del mouse inalambrico (Meetion GW38). El script imprime -1 si no se puede leer.
+(defpoll bateria_mouse :interval "60s" :initial "-1"
+  `$HOME/.config/eww/scripts/mouse-battery.sh`)
 
 (defpoll volumen :interval "1s"  `wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk '{print int($2*100)}'`)
 
@@ -15,11 +16,13 @@
 
 ;; ── Componentes ────────────────────────────────────────
 (defwidget stat [icono valor clase]
-  (box :class "stat ${clase}" :orientation "v" :space-evenly false :spacing 8 :halign "fill" :hexpand true
-    (box :class "ring-box" :halign "center"
-      (circular-progress :class "ring" :value valor :thickness 7 :start-at 75 :clockwise true
-        (label :class "stat-icon" :text icono)))
-    (label :class "stat-val" :text "${valor}%")))
+  (box :class "stat ${clase} ${valor < 0 ? 'stat-off' : ''}" :orientation "v" :space-evenly false :spacing 8 :halign "fill" :hexpand true
+    ;; anillo con puntas redondeadas: SVG segun el valor (0-100, entero). Ver scripts/gen-rings.sh
+    (overlay :class "ring-box" :halign "center"
+      (image :path "${EWW_CONFIG_DIR}/images/rings/ring-${valor < 0 ? 0 : valor}.svg"
+             :image-width 64 :image-height 64)
+      (label :class "stat-icon" :halign "center" :valign "center" :text icono))
+    (label :class "stat-val" :text "${valor < 0 ? '--' : valor}%")))
 
 (defwidget reloj []
   (box :class "reloj" :orientation "v" :space-evenly false :halign "start" :spacing 0
@@ -38,7 +41,7 @@
     (box :class "stats" :orientation "h" :spacing 10 :space-evenly true
       (stat :icono ": " :valor cpu     :clase "cpu")
       (stat :icono "" :valor ram     :clase "ram")
-      (stat :icono "" :valor bateria_bt :clase "bat"))
+      (stat :icono "" :valor bateria_mouse :clase "bat"))
     (volumen-slider)
     (cava-viz)))
 

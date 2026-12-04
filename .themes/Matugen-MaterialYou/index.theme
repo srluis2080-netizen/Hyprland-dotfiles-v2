@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Matugen-MaterialYou
+Comment=Tema dinamico Material You generado por Matugen
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Matugen-MaterialYou
+MetacityTheme=Matugen-MaterialYou
+IconTheme=Adwaita
+CursorTheme=Bibata-Modern-Ice
+ButtonLayout=menu:minimize,maximize,close

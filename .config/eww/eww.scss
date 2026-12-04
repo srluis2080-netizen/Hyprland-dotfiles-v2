@@ -1,26 +1,9 @@
-@import "modules/clock"
-@import "modules/panel"
-@import "modules/clima"
-@import "modules/timer"
-@import "modules/phone"
-
-// PALETA FIJA (edita solo este bloque)
-$black:   #000000;
-$surface: #0E0E0E;
-$tile:    #1A1A1A;
-$line:    #2A2A2A;
-$mute:    #4A4A4A;
-$grey:    #8C8C8C;
-$white:   #F2F2F2;
-$red:     #D71921;
-
-// Roles
-$bg-card:    $surface;
-$bg-tile:    $tile;
-$track:      $line;
-$text:       $white;
-$text-soft:  $grey;
-$accent:     $red;
+@import "colors";
+@import "modules/clock";
+@import "modules/panel";
+@import "modules/clima";
+@import "modules/timer";
+@import "modules/phone";
 
 // Reset minimo
 * {
@@ -33,8 +16,5 @@ $accent:     $red;
   font-family: "Ndot 57";
 }
 
-
 .margen-der { margin-right: 12px; }
 .margen-der { margin-left: 5px; }
-
-

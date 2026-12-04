@@ -1,0 +1,52 @@
+window,
+.background {
+  background-color: @window_bg_color;
+  color: @window_fg_color;
+}
+
+menubar,
+.menubar {
+  background-color: @headerbar_bg_color;
+  color: @headerbar_fg_color;
+  padding: 4px 6px;
+  border-bottom: 1px solid @borders;
+}
+
+menubar > menuitem,
+.menubar > menuitem {
+  background-color: @card_bg_color;
+  color: @window_fg_color;
+  border: 1px solid @borders;
+  border-radius: 999px;
+  padding: 3px 11px;
+  margin: 0 3px;
+}
+
+menubar > menuitem:hover,
+.menubar > menuitem:hover {
+  background-color: @accent_bg_color;
+  color: @accent_fg_color;
+  border-color: @accent_color;
+}
+
+menu menuitem,
+.menu menuitem {
+  border-radius: 8px;
+  padding: 5px 10px;
+  margin: 2px 4px;
+}
+
+button {
+  background-color: @card_bg_color;
+  color: @window_fg_color;
+  border: 1px solid @borders;
+  border-radius: 999px;
+  padding: 5px 12px;
+}
+
+button:checked,
+button:active {
+  background-color: @accent_bg_color;
+  color: @accent_fg_color;
+  border-color: @accent_color;
+}@import url("colors.css");

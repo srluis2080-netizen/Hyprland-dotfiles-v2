@@ -1,0 +1,49 @@
+[config]
+reload_apps = true
+
+[templates.hyprland]
+input_path = "~/.config/matugen/templates/hyprland-colors.lua"
+output_path = "~/.config/hypr/hyprland-colors.lua"
+post_hook = "hyprctl reload"
+
+[templates.waybar]
+input_path = "~/.config/matugen/templates/waybar.css"
+output_path = "~/.config/waybar/colors.css"
+post_hook = "pkill -SIGUSR2 waybar || (pkill waybar && waybar &)"
+
+[templates.swaync]
+input_path = "~/.config/matugen/templates/swaync.css"
+output_path = "~/.config/swaync/colors.css"
+post_hook = "swaync-client -rs"
+
+#[templates.eww]
+#input_path = "~/.config/matugen/templates/eww.scss"
+#output_path = "~/.config/eww/colors.scss"
+#post_hook = "eww reload"
+
+#[templates.eww_svg]
+#input_path = "~/.config/matugen/templates/eww-svg-colors.env"
+#output_path = "~/.config/eww/scripts/svg-colors.env"
+#post_hook = "~/.config/eww/scripts/update-svgs.sh && eww reload"
+
+[templates.kitty]
+input_path = "~/.config/matugen/templates/kitty.conf"
+output_path = "~/.config/kitty/themes/colors.conf"
+post_hook = "pkill -SIGUSR1 kitty || true"
+
+[templates.hyprlock]
+input_path = "~/.config/matugen/templates/hyprlock.conf"
+output_path = "~/.config/hypr/hyprlock-colors.conf"
+post_hook = "pkill -SIGUSR1 hyprlock || true"
+
+[templates.fuzzel]
+input_path = "~/.config/matugen/templates/fuzzel.ini"
+output_path = "~/.config/fuzzel/colores.ini"
+
+[templates.gtk3]
+input_path = "~/.config/matugen/templates/gtk-colors.css"
+output_path = "~/.config/gtk-3.0/colors.css"
+
+[templates.gtk4]
+input_path = "~/.config/matugen/templates/gtk-colors.css"
+output_path = "~/.config/gtk-4.0/colors.css"

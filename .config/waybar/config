@@ -12,7 +12,8 @@
         "hyprland/workspaces",
         "user",
         "bluetooth",
-        "tray"
+        "tray",
+        "custom/kdeconnect"
     ],
     "modules-center": [
        "group/reloj-notification"
@@ -49,6 +50,16 @@
         "custom/notification"
     ]
 },
+
+    "custom/kdeconnect": {
+        "format": "{}",
+        "return-type": "json",
+        "exec": "$HOME/.config/waybar/scrips/kdeconnect.sh",
+        "interval": 15,
+        "signal": 11,
+        "tooltip": true,
+        "on-click": "kdeconnect-app || kdeconnect-settings"
+    },
 
 "custom/notification": {
     "tooltip": false,
@@ -175,7 +186,7 @@
     }
 },
     "bluetooth": {
-    "device-address": "86:7B:87:2B:62:F3",
+    "device-address": "41:42:A1:D3:17:7B2",
     "format": " {status}",
     "format-connected": " {device_alias}",
     "format-connected-battery": " {device_alias} {device_battery_percentage}%",

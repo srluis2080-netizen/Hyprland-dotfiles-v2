@@ -1,0 +1,8 @@
+@define-color accent_rojo #{{colors.primary.default.hex_stripped}};
+@define-color accent_blanco #{{colors.on_surface.default.hex_stripped}};
+@define-color accent_gris #{{colors.on_surface_variant.default.hex_stripped}};
+@define-color accent_gris_oscuro #{{colors.surface_container_highest.default.hex_stripped}};
+@define-color accent_negro_claro #{{colors.surface_container_high.default.hex_stripped}};
+@define-color accent_negro #{{colors.surface_container.default.hex_stripped}};
+@define-color accent_superficie #{{colors.surface.default.hex_stripped}};
+@define-color accent_negro_negrisimo #{{colors.surface_container_lowest.default.hex_stripped}};

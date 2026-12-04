@@ -1,0 +1,9 @@
+@define-color bg #{{colors.surface_container_lowest.default.hex_stripped}};
+@define-color fg #{{colors.on_surface.default.hex_stripped}};
+@define-color fg_dim #{{colors.on_surface_variant.default.hex_stripped}};
+@define-color accent #{{colors.primary.default.hex_stripped}};
+@define-color red #{{colors.primary.default.hex_stripped}};
+@define-color surface #{{colors.surface.default.hex_stripped}};
+@define-color surface2 #{{colors.surface_container.default.hex_stripped}};
+@define-color overlay #{{colors.surface_container_high.default.hex_stripped}};
+@define-color mute #{{colors.surface_container_highest.default.hex_stripped}};
