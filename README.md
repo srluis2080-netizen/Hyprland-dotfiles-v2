@@ -1,6 +1,6 @@
 # Hyprland Dotfiles v2
 
-|-Inspirado en Nothing os/glyph-|
+|-Inspirado en Material You-|
 
 Una configuración de **Hyprland** ligera, limpia y transparente para **Arch Linux / CachyOS**, optimizada para bajo consumo de recursos (~1.2 GB de RAM en reposo).
 
@@ -10,27 +10,26 @@ Este repositorio ya viene organizado siguiendo la estructura real de `~/.config/
 
 ## Capturas de pantalla
 
-### Widgets de eww - Panel - Reloj - Clima
-<img width="1600" height="900" alt="captura" src="https://github.com/user-attachments/assets/2ea21ef3-9970-44b7-9785-a25eaa026a6c" /> 
-
-<img width="1600" height="900" alt="image" src="https://github.com/user-attachments/assets/06457d92-706a-4533-8771-e658daffede9" />
-
-### Fastfetch, Kitty y Waybar
-<img width="1600" height="900" alt="image" src="https://github.com/user-attachments/assets/ce52af56-c210-4251-a69e-4619312ff454" />
+### Widgets de Quickshell - Panel - Reloj - Clima
+<img width="896" height="1200" alt="Collage-widgets" src="./Screenshots/Collage-widgets.jpeg" />
 
 
 ### Barra de estado
-<img width="1600" height="54" alt="image" src="https://github.com/user-attachments/assets/d00bd9a9-0776-4da5-9e43-89635133fd09" />
+<img width="896" height="1200" alt="Waybar" src="./Screenshots/Waybar.png" />
+
 
 
 ### Centro de notificaciones (SwayNC)
-<img width="518" height="717" alt="image" src="https://github.com/user-attachments/assets/a119dda4-9752-4333-89ea-8bfd376c69fd" />
+<img width="419" height="735" alt="Swaync" src="./Screenshots/Swaync.png" />
+
 
 ### Launcher de apps (Fuzzel)
-<img width="1600" height="900" alt="fuzzel_captura" src="https://github.com/user-attachments/assets/5c93a5c9-a2c9-4f9f-933f-1b5452e7251d" />
+<img width="1600" height="900" alt="Fuzzel" src="./Screenshots/Fuzzel.png" />
+
 
 ### Pantalla de bloqueo (Hyprlock)
-<img width="1600" height="900" alt="hyprlock_captura" src="https://github.com/user-attachments/assets/e94ca379-8476-46c3-bbbc-a650bd87089c" />
+<img width="1600" height="900" alt="Lockscreen" src="./Screenshots/Loockscreen.png" />
+
 
 ---
 
@@ -50,6 +49,7 @@ Este repositorio ya viene organizado siguiendo la estructura real de `~/.config/
 | **Thunar & Yazi** | Gestores de archivos (gráfico y terminal) | `.config/Thunar/`, `.config/yazi/` |
 | **GTK & Fuentes** | Temas GTK 3/4 y tipografías | `.config/gtk-3.0/`, `.config/gtk-4.0/`, `.config/fonts/` |
 | **EWW** | Widgets personalizados | `.config/eww/` |
+| **QUICKSHELL** | Widgets personalizados | `.config/quickshell/` |
 
 ---
 
@@ -70,6 +70,8 @@ Hyprland-dotfiles-v2/
 │   ├── hypr/
 │   ├── kitty/
 │   ├── swaync/
+│   ├── eww/
+│   ├── quickshell/
 │   ├── uwsm/
 │   ├── waybar/
 │   └── yazi/
@@ -85,7 +87,7 @@ Hyprland-dotfiles-v2/
 El script `install.sh` instala los paquetes necesarios mediante `pacman`, crea una copia de seguridad automática de tu `~/.config` actual y copia los dotfiles y scripts en su lugar:
 
 ```bash
-git clone https://github.com
+git clone https://github.com/srluis2080-netizen/Hyprland-dotfiles-v2
 cd Hyprland-dotfiles-v2
 chmod +x install.sh
 ./install.sh
@@ -95,6 +97,6 @@ chmod +x install.sh
 Si solo quieres copiar alguna configuración en específico:
 
 ```bash
-git clone https://github.com
+git clone https://github.com/srluis2080-netizen/Hyprland-dotfiles-v2
 cp -r Hyprland-dotfiles-v2/.config/* ~/.config/
 ```
