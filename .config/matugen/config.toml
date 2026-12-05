@@ -47,3 +47,11 @@ output_path = "~/.config/gtk-3.0/colors.css"
 [templates.gtk4]
 input_path = "~/.config/matugen/templates/gtk-colors.css"
 output_path = "~/.config/gtk-4.0/colors.css"
+
+# Pega esto en ~/.config/matugen/config.toml (adapta la sintaxis de los colores
+# a la que ya usas en tus otras plantillas si tu version de matugen es distinta).
+# No hace falta "post_hook": Quickshell vigila el archivo y se actualiza solo.
+
+[templates.quickshell_test]
+input_path  = '~/.config/matugen/templates/quickshell-colors.json'
+output_path = '~/.config/quickshell/test/colors.json'
