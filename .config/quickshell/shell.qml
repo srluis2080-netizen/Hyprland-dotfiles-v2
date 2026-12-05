@@ -42,7 +42,7 @@ ShellRoot {
 
    PanelWindow {
             anchors { top: true; left: true }
-            margins { top: 60; left: 24 }
+            margins { top: 60; left: 10 }
             implicitWidth: 250
             implicitHeight: 250
             color: "transparent"
@@ -61,8 +61,8 @@ ShellRoot {
         }                                      // <-- Cierra el primer PanelWindow
 
         PanelWindow {                          // <-- Ahora sí está dentro de ShellRoot
-            anchors { bottom: true; left: true }
-            margins { top: 250; left: 2 }
+            anchors { top: true; left: true }
+            margins { top: 320; left: 5 }
             implicitWidth: 255
             implicitHeight: 230
             color: "transparent"
@@ -80,10 +80,10 @@ ShellRoot {
         }
     }
     PanelWindow {
-    anchors { bottom: true; right: true }
-    margins { top: 530; left: 24 }
-    implicitWidth: 300
-    implicitHeight: 380
+    anchors { bottom: true; left: true }
+    margins { top: 530; left: 8 }
+    implicitWidth: 280
+    implicitHeight: 330
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     aboveWindows: false
@@ -104,7 +104,7 @@ ShellRoot {
             anchors { top: true; right: true }
             margins { top: 50; right: 14 }
             implicitWidth: 300
-            implicitHeight: 450
+            implicitHeight: 590
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             aboveWindows: false
