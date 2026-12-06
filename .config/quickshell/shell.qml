@@ -83,7 +83,7 @@ ShellRoot {
     anchors { bottom: true; left: true }
     margins { top: 530; left: 8 }
     implicitWidth: 280
-    implicitHeight: 330
+    implicitHeight: 350
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     aboveWindows: false
@@ -101,10 +101,10 @@ ShellRoot {
     } // <-- Cierra el PanelWindow de MaterialTimer
 
     PanelWindow {
-            anchors { top: true; right: true }
-            margins { top: 50; right: 14 }
-            implicitWidth: 300
-            implicitHeight: 590
+            anchors { bottom: true; right: true }
+            margins { top: 50; right: 10 }
+            implicitWidth: 340
+            implicitHeight: 720
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             aboveWindows: false

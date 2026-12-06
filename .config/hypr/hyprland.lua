@@ -234,7 +234,7 @@ hl.config({
         gaps_in = 3,
         gaps_out = 8,
         float_gaps = 6,
-        border_size = 2,
+        border_size = 3,
         -- https://wiki.hypr.land/Configuring/Variables/#variable-types for info about colors
     col = {
   active_border = { colors = { colors.primary, colors.tertiary }, angle = 45 },
@@ -309,8 +309,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("waybar")
     hl.exec_cmd("swww-daemon")
     hl.exec_cmd("waypaper --restore")
-    hl.exec_cmd("eww-daemon")
-    hl.exec_cmd("eww open-many clima material reloj timer movil")
+    hl.exec_cmd("quickshell")
     hl.exec_cmd("/usr/lib/kdeconnectd")
     hl.exec_cmd("kdeconnect-indicator")
 

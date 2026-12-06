@@ -14,7 +14,10 @@ Item {
     property color accentColor: "#D71921"
     property color accentTextColor: "#F2F2F2"
 
-    // Estado del sistema, volumen, bluetooth, DND, recorder y MPRIS
+    // Nombre de usuario en sesión (se actualiza automáticamente al iniciar)
+    property string sessionUser: "usuario"
+
+    // Estado del sistema, volumen, bluetooth, DND, recorder, night light, energía y MPRIS
     property int cpuPercent: 6
     property int ramPercent: 21
     property int diskPercent: 35
@@ -24,9 +27,16 @@ Item {
     property bool btPowered: false
     property string btDeviceName: "Sin dispositivo"
     property int btBattery: -1 // -1 si no reporta batería
+    property bool btMenuOpen: false
+    property var btPairedDevices: [] // [{ mac, name, connected, battery }]
+
+    property bool powerPopupOpen: false
+    property string pendingPowerAction: "" // "", "lock", "suspend", "reboot", "poweroff"
 
     property bool dndActive: false
     property bool recordingActive: false
+    property bool nightLightActive: false
+    property string powerProfile: "balanced" // "power-saver", "balanced", "performance"
 
     property string mediaStatus: "Stopped" // Playing, Paused, Stopped
     property string mediaTitle: "Sin reproducción"
@@ -40,13 +50,39 @@ Item {
     property real prevIdle: 0
     property real prevTotal: 0
 
+    readonly property int btMenuExpandedHeight: {
+        if (!dashWidget.btMenuOpen) return 0
+        const count = Math.max(1, dashWidget.btPairedDevices.length)
+        return Math.min(186, 14 + count * 38)
+    }
+
     implicitWidth: 276
-    implicitHeight: 625
+    implicitHeight: 765 + btMenuExpandedHeight
 
     readonly property bool isPlaying: mediaStatus === "Playing"
     readonly property real mediaProgress: (mediaLenSec > 0)
         ? Math.max(0, Math.min(1, mediaPosSec / mediaLenSec))
         : 0
+
+    readonly property string powerProfileLabel: {
+        if (dashWidget.powerProfile === "power-saver") return "Eco"
+        if (dashWidget.powerProfile === "performance") return "Perf"
+        return "Bal"
+    }
+
+    readonly property string pendingPowerPrompt: {
+        if (dashWidget.pendingPowerAction === "lock") return "¿Bloquear sesión?"
+        if (dashWidget.pendingPowerAction === "suspend") return "¿Suspender PC?"
+        if (dashWidget.pendingPowerAction === "reboot") return "¿Reiniciar PC?"
+        if (dashWidget.pendingPowerAction === "poweroff") return "¿Apagar PC?"
+        return ""
+    }
+
+    onPowerPopupOpenChanged: {
+        if (!dashWidget.powerPopupOpen) {
+            dashWidget.pendingPowerAction = ""
+        }
+    }
 
     onCpuPercentChanged: ringsCanvas.requestPaint()
     onRamPercentChanged: ringsCanvas.requestPaint()
@@ -57,6 +93,7 @@ Item {
         mediaWaveCanvas.requestPaint()
         btIconCanvas.requestPaint()
         powerIconCanvas.requestPaint()
+        userIconCanvas.requestPaint()
         camIconCanvas.requestPaint()
     }
     onLineColorChanged: {
@@ -70,6 +107,7 @@ Item {
         mediaWaveCanvas.requestPaint()
         btIconCanvas.requestPaint()
         powerIconCanvas.requestPaint()
+        userIconCanvas.requestPaint()
         camIconCanvas.requestPaint()
     }
     onVolumePercentChanged: volumeCanvas.requestPaint()
@@ -108,7 +146,19 @@ Item {
         return btBattery >= 0 ? (btDeviceName + " · " + btBattery + "%") : btDeviceName
     }
 
-    // --- Lectura de CPU, RAM, Disco, Volumen, Bluetooth, SwayNC y Recorder ---
+    // --- Lectura del usuario en sesión ---
+    Process {
+        id: userProc
+        command: ["sh", "-c", "printf '%s' \"${USER:-$(id -un 2>/dev/null || echo usuario)}\""]
+        stdout: SplitParser {
+            onRead: function(line) {
+                const u = line.trim()
+                if (u !== "") dashWidget.sessionUser = u
+            }
+        }
+    }
+
+    // --- Lectura de CPU, RAM, Disco, Volumen, Bluetooth, SwayNC, Recorder, Night Light y Energía ---
     Process {
         id: statsProc
         command: [
@@ -136,7 +186,19 @@ Item {
             "  dnd_st=$(swaync-client -D 2>/dev/null || echo 'false'); " +
             "  echo \"DND:${dnd_st}\"; " +
             "fi; " +
-            "if pgrep -x wf-recorder >/dev/null 2>&1; then echo \"REC:1\"; else echo \"REC:0\"; fi"
+            "if pgrep -x wf-recorder >/dev/null 2>&1; then echo \"REC:1\"; else echo \"REC:0\"; fi; " +
+            "if pgrep -x hyprsunset >/dev/null 2>&1; then echo \"NL:1\"; else echo \"NL:0\"; fi; " +
+            "if command -v powerprofilesctl >/dev/null 2>&1; then " +
+            "  pp=$(powerprofilesctl get 2>/dev/null || echo 'balanced'); " +
+            "  echo \"PP:${pp}\"; " +
+            "elif [ -r /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor ]; then " +
+            "  gov=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null); " +
+            "  case \"$gov\" in " +
+            "    powersave) echo \"PP:power-saver\" ;; " +
+            "    performance) echo \"PP:performance\" ;; " +
+            "    *) echo \"PP:balanced\" ;; " +
+            "  esac; " +
+            "fi"
         ]
         onExited: function() {
             statsStdout.lineIdx = 0
@@ -174,6 +236,19 @@ Item {
                     return
                 }
 
+                if (txt.indexOf("NL:") === 0) {
+                    dashWidget.nightLightActive = (txt.replace("NL:", "").trim() === "1")
+                    return
+                }
+
+                if (txt.indexOf("PP:") === 0) {
+                    const ppVal = txt.replace("PP:", "").trim()
+                    if (ppVal === "power-saver" || ppVal === "balanced" || ppVal === "performance") {
+                        dashWidget.powerProfile = ppVal
+                    }
+                    return
+                }
+
                 if (lineIdx === 0) {
                     const parts = txt.split(/\s+/)
                     if (parts.length >= 2) {
@@ -207,6 +282,43 @@ Item {
                 }
                 lineIdx += 1
             }
+        }
+    }
+
+    // --- Lectura de dispositivos Bluetooth vinculados ---
+    Process {
+        id: btDevicesProc
+        command: [
+            "sh", "-c",
+            "if command -v bluetoothctl >/dev/null 2>&1; then " +
+            "  conn_macs=$(bluetoothctl devices Connected 2>/dev/null | awk '{print $2}'); " +
+            "  bluetoothctl devices Paired 2>/dev/null | while read -r _ mac rest; do " +
+            "    [ -z \"$mac\" ] && continue; " +
+            "    is_c=0; echo \"$conn_macs\" | grep -qx \"$mac\" && is_c=1; " +
+            "    bat=$(bluetoothctl info \"$mac\" 2>/dev/null | awk -F'[()]' '/Battery Percentage:/ {print $2}'); " +
+            "    echo \"${mac}|${is_c}|${bat}|${rest}\"; " +
+            "  done; " +
+            "fi"
+        ]
+        stdout: SplitParser {
+            property var tempList: []
+            onRead: function(line) {
+                const txt = line.trim()
+                if (txt === "") return
+                const parts = txt.split("|")
+                if (parts.length >= 4) {
+                    const mac = parts[0].trim()
+                    const conn = parts[1].trim() === "1"
+                    const parsedBat = parseInt((parts[2] || "").trim(), 10)
+                    const bat = (!isNaN(parsedBat) && parsedBat >= 0 && parsedBat <= 100) ? parsedBat : -1
+                    const name = parts.slice(3).join("|").trim() || mac
+                    tempList.push({ mac: mac, connected: conn, battery: bat, name: name })
+                }
+            }
+        }
+        onExited: function() {
+            dashWidget.btPairedDevices = stdout.tempList.slice()
+            stdout.tempList = []
         }
     }
 
@@ -321,6 +433,55 @@ Item {
         actionProc.command = ["sh", "-c", "bluetoothctl power " + nextState + " >/dev/null 2>&1"]
         actionProc.running = true
         refreshTimer.restart()
+        btDevicesRefreshTimer.restart()
+    }
+
+    function toggleBtMenu() {
+        dashWidget.btMenuOpen = !dashWidget.btMenuOpen
+        if (dashWidget.btMenuOpen) {
+            btDevicesProc.running = true
+        }
+    }
+
+    function connectBtDevice(mac, alreadyConnected) {
+        const subcmd = alreadyConnected ? "disconnect" : "connect"
+        actionProc.command = ["sh", "-c", "bluetoothctl " + subcmd + " " + mac + " >/dev/null 2>&1"]
+        actionProc.running = true
+        refreshTimer.restart()
+        btDevicesRefreshTimer.restart()
+    }
+
+    function togglePowerPopup() {
+        dashWidget.powerPopupOpen = !dashWidget.powerPopupOpen
+    }
+
+    function requestPowerAction(mode) {
+        dashWidget.pendingPowerAction = mode
+    }
+
+    function cancelPowerAction() {
+        dashWidget.pendingPowerAction = ""
+    }
+
+    function confirmPowerAction() {
+        const mode = dashWidget.pendingPowerAction
+        dashWidget.pendingPowerAction = ""
+        dashWidget.powerPopupOpen = false
+
+        let cmd = ""
+        if (mode === "lock") {
+            cmd = "if command -v hyprlock >/dev/null 2>&1; then hyprlock; else loginctl lock-session; fi"
+        } else if (mode === "suspend") {
+            cmd = "systemctl suspend"
+        } else if (mode === "reboot") {
+            cmd = "systemctl reboot"
+        } else if (mode === "poweroff") {
+            cmd = "systemctl poweroff"
+        }
+        if (cmd !== "") {
+            actionProc.command = ["sh", "-c", cmd]
+            actionProc.running = true
+        }
     }
 
     function toggleDnd() {
@@ -336,38 +497,60 @@ Item {
         refreshTimer.restart()
     }
 
-function toggleScreenRecord() {
-    if (!dashWidget.recordingActive) {
-        dashWidget.recordingActive = true
-        const ts = Math.floor(Date.now() / 1000)
-        const outFile = "$HOME/Videos/rec_" + ts + ".mp4"
-        recordProc.command = [
-            "sh", "-c",
-            "mkdir -p \"$HOME/Videos\"; exec wf-recorder --audio=\"bluez_output.41_42_A1_D3_17_7B.1.monitor\" -f \"" + outFile + "\""
-        ]
-        recordProc.running = true
-    } else {
-        dashWidget.recordingActive = false
+    function toggleScreenRecord() {
+        if (!dashWidget.recordingActive) {
+            dashWidget.recordingActive = true
+            const ts = Math.floor(Date.now() / 1000)
+            const outFile = "$HOME/Videos/rec_" + ts + ".mp4"
+            recordProc.command = [
+                "sh", "-c",
+                "mkdir -p \"$HOME/Videos\"; exec wf-recorder --audio=\"bluez_output.41_42_A1_D3_17_7B.1.monitor\" -f \"" + outFile + "\""
+            ]
+            recordProc.running = true
+        } else {
+            dashWidget.recordingActive = false
+            actionProc.command = [
+                "sh", "-c",
+                "pkill -INT -x wf-recorder >/dev/null 2>&1 || true"
+            ]
+            actionProc.running = true
+            refreshTimer.restart()
+        }
+    }
+
+    function toggleNightLight() {
+        const nextVal = !dashWidget.nightLightActive
+        dashWidget.nightLightActive = nextVal
         actionProc.command = [
             "sh", "-c",
-            "pkill -INT -x wf-recorder >/dev/null 2>&1 || true"
+            nextVal
+                ? "pgrep -x hyprsunset >/dev/null 2>&1 || hyprsunset -t 3500 >/dev/null 2>&1 &"
+                : "pkill -x hyprsunset >/dev/null 2>&1 || true"
         ]
         actionProc.running = true
         refreshTimer.restart()
     }
-}
 
-    function lockScreen() {
+    function cyclePowerProfile() {
+        const order = ["power-saver", "balanced", "performance"]
+        const idx = order.indexOf(dashWidget.powerProfile)
+        const nextProfile = order[(idx + 1) % order.length]
+        dashWidget.powerProfile = nextProfile
+
+        const sysfsGov = (nextProfile === "power-saver")
+            ? "powersave"
+            : (nextProfile === "performance" ? "performance" : "schedutil")
+
         actionProc.command = [
             "sh", "-c",
-            "if command -v hyprlock >/dev/null 2>&1; then hyprlock; else loginctl lock-session; fi"
+            "if command -v powerprofilesctl >/dev/null 2>&1; then " +
+            "  powerprofilesctl set " + nextProfile + " >/dev/null 2>&1; " +
+            "elif command -v cpupower >/dev/null 2>&1; then " +
+            "  cpupower frequency-set -g " + sysfsGov + " >/dev/null 2>&1; " +
+            "fi"
         ]
         actionProc.running = true
-    }
-
-    function powerOffSystem() {
-        actionProc.command = ["sh", "-c", "systemctl poweroff"]
-        actionProc.running = true
+        refreshTimer.restart()
     }
 
     Process { id: volSetProc }
@@ -388,6 +571,15 @@ function toggleScreenRecord() {
     }
 
     Timer {
+        id: btDevicesRefreshTimer
+        interval: 900
+        repeat: false
+        onTriggered: {
+            if (dashWidget.btMenuOpen) btDevicesProc.running = true
+        }
+    }
+
+    Timer {
         id: mprisRefreshTimer
         interval: 250
         repeat: false
@@ -395,6 +587,7 @@ function toggleScreenRecord() {
     }
 
     Component.onCompleted: {
+        userProc.running = true
         statsProc.running = true
         mprisProc.running = true
         ringsCanvas.requestPaint()
@@ -402,6 +595,7 @@ function toggleScreenRecord() {
         mediaWaveCanvas.requestPaint()
         btIconCanvas.requestPaint()
         powerIconCanvas.requestPaint()
+        userIconCanvas.requestPaint()
         camIconCanvas.requestPaint()
     }
 
@@ -409,7 +603,10 @@ function toggleScreenRecord() {
         interval: 2500
         running: true
         repeat: true
-        onTriggered: statsProc.running = true
+        onTriggered: {
+            statsProc.running = true
+            if (dashWidget.btMenuOpen) btDevicesProc.running = true
+        }
     }
 
     Timer {
@@ -676,33 +873,35 @@ function toggleScreenRecord() {
                 }
             }
 
-            // 4. Fila de accesos rápidos: Botón Bluetooth y Botón Bloqueo / Apagado
-            Row {
+            // 4. Fila Bluetooth expandida
+            Rectangle {
+                id: btCard
                 width: parent.width
-                height: 68
-                spacing: 10
+                height: 64
+                radius: 22
+                color: dashWidget.btPowered ? dashWidget.accentColor : dashWidget.tileColor
+                border.width: 1
+                border.color: dashWidget.btPowered ? dashWidget.accentColor : dashWidget.lineColor
+                scale: (btMainArea.pressed || btTabArea.pressed) ? 0.97 : 1.0
+                Behavior on color { ColorAnimation { duration: 220 } }
+                Behavior on scale { NumberAnimation { duration: 90 } }
 
-                Rectangle {
-                    width: (parent.width - parent.spacing) * 0.62
-                    height: parent.height
-                    radius: 22
-                    color: dashWidget.btPowered ? dashWidget.accentColor : dashWidget.tileColor
-                    border.width: 1
-                    border.color: dashWidget.btPowered ? dashWidget.accentColor : dashWidget.lineColor
-                    scale: btArea.pressed ? 0.97 : 1.0
-                    Behavior on color { ColorAnimation { duration: 220 } }
-                    Behavior on scale { NumberAnimation { duration: 90 } }
+                Item {
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.left: parent.left
+                    anchors.right: btTabArea.left
 
                     Row {
                         anchors.fill: parent
                         anchors.leftMargin: 14
-                        anchors.rightMargin: 12
+                        anchors.rightMargin: 6
                         spacing: 10
 
                         Canvas {
                             id: btIconCanvas
-                            width: 20
-                            height: 24
+                            width: 18
+                            height: 22
                             anchors.verticalCenter: parent.verticalCenter
                             antialiasing: true
                             onPaint: {
@@ -713,21 +912,21 @@ function toggleScreenRecord() {
                                 ctx.lineCap = "round"
                                 ctx.lineJoin = "round"
                                 ctx.beginPath()
-                                ctx.moveTo(10, 3)
-                                ctx.lineTo(10, 21)
-                                ctx.moveTo(10, 3)
-                                ctx.lineTo(16, 8)
-                                ctx.lineTo(4, 16)
-                                ctx.moveTo(10, 21)
-                                ctx.lineTo(16, 16)
-                                ctx.lineTo(4, 8)
+                                ctx.moveTo(9, 2.5)
+                                ctx.lineTo(9, 19.5)
+                                ctx.moveTo(9, 2.5)
+                                ctx.lineTo(14.5, 7.5)
+                                ctx.lineTo(3.5, 14.5)
+                                ctx.moveTo(9, 19.5)
+                                ctx.lineTo(14.5, 14.5)
+                                ctx.lineTo(3.5, 7.5)
                                 ctx.stroke()
                             }
                         }
 
                         Column {
                             anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 36
+                            width: parent.width - 34
                             spacing: 2
 
                             Text {
@@ -751,7 +950,7 @@ function toggleScreenRecord() {
                     }
 
                     MouseArea {
-                        id: btArea
+                        id: btMainArea
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         onClicked: dashWidget.toggleBluetooth()
@@ -759,69 +958,119 @@ function toggleScreenRecord() {
                 }
 
                 Rectangle {
-                    width: (parent.width - parent.spacing) * 0.38
-                    height: parent.height
-                    radius: 22
-                    color: powerArea.containsMouse ? dashWidget.lineColor : dashWidget.tileColor
-                    border.width: 1
-                    border.color: dashWidget.lineColor
-                    scale: powerArea.pressed ? 0.97 : 1.0
-                    Behavior on color { ColorAnimation { duration: 200 } }
-                    Behavior on scale { NumberAnimation { duration: 90 } }
+                    id: btTabArea
+                    width: 28
+                    height: parent.height - 14
+                    radius: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.right: parent.right
+                    anchors.rightMargin: 6
+                    color: btTabMouse.containsMouse
+                        ? (dashWidget.btPowered ? dashWidget.surfaceColor : dashWidget.lineColor)
+                        : "transparent"
+                    Behavior on color { ColorAnimation { duration: 160 } }
 
-                    Column {
+                    Text {
                         anchors.centerIn: parent
-                        spacing: 3
-
-                        Canvas {
-                            id: powerIconCanvas
-                            width: 20
-                            height: 20
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            antialiasing: true
-                            onPaint: {
-                                const ctx = getContext("2d")
-                                ctx.reset()
-                                ctx.strokeStyle = dashWidget.accentColor
-                                ctx.lineWidth = 2.2
-                                ctx.lineCap = "round"
-                                ctx.beginPath()
-                                ctx.arc(10, 11, 6.5, Math.PI * 1.25, Math.PI * 1.75, true)
-                                ctx.stroke()
-                                ctx.beginPath()
-                                ctx.moveTo(10, 3)
-                                ctx.lineTo(10, 10)
-                                ctx.stroke()
-                            }
-                        }
-
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: "Bloquear"
-                            color: dashWidget.textColor
-                            font.pixelSize: 13
-                            font.bold: true
-                        }
+                        text: dashWidget.btMenuOpen ? "▴" : "▾"
+                        font.pixelSize: 13
+                        font.bold: true
+                        color: dashWidget.btPowered ? dashWidget.accentTextColor : dashWidget.textColor
                     }
 
                     MouseArea {
-                        id: powerArea
+                        id: btTabMouse
                         anchors.fill: parent
                         hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: function(mouse) {
-                            if (mouse.button === Qt.RightButton) {
-                                dashWidget.powerOffSystem()
-                            } else {
-                                dashWidget.lockScreen()
-                            }
-                        }
+                        onClicked: dashWidget.toggleBtMenu()
                     }
                 }
             }
 
-            // 5. Fila extra entre Bluetooth y mediaCard: Do Not Disturb (SwayNC) + Recorder
+            // 4b. Mini menú desplegable de dispositivos Bluetooth vinculados
+            Rectangle {
+                id: btDropdownCard
+                width: parent.width
+                height: dashWidget.btMenuExpandedHeight
+                visible: height > 0
+                clip: true
+                radius: 18
+                color: dashWidget.tileColor
+                border.width: height > 0 ? 1 : 0
+                border.color: dashWidget.lineColor
+                Behavior on height { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+
+                Column {
+                    width: parent.width - 14
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.top
+                    anchors.topMargin: 7
+                    spacing: 4
+
+                    Repeater {
+                        model: dashWidget.btPairedDevices
+
+                        Rectangle {
+                            width: parent.width
+                            height: 34
+                            radius: 12
+                            color: modelData.connected
+                                ? dashWidget.accentColor
+                                : (devMouse.containsMouse ? dashWidget.lineColor : dashWidget.surfaceColor)
+                            Behavior on color { ColorAnimation { duration: 150 } }
+
+                            Row {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                spacing: 8
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width - 96
+                                    text: modelData.name
+                                    font.pixelSize: 12
+                                    font.bold: modelData.connected
+                                    elide: Text.ElideRight
+                                    color: modelData.connected ? dashWidget.accentTextColor : dashWidget.textColor
+                                }
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: modelData.connected
+                                        ? (modelData.battery >= 0 ? ("Conectado: " + modelData.battery + "%") : "Conectado")
+                                        : "Conectar"
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                    color: modelData.connected ? dashWidget.accentTextColor : dashWidget.subTextColor
+                                }
+                            }
+
+                            MouseArea {
+                                id: devMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: dashWidget.connectBtDevice(modelData.mac, modelData.connected)
+                            }
+                        }
+                    }
+
+                    Text {
+                        visible: dashWidget.btPairedDevices.length === 0
+                        width: parent.width
+                        height: 28
+                        verticalAlignment: Text.AlignVCenter
+                        horizontalAlignment: Text.AlignHCenter
+                        text: dashWidget.btPowered ? "Sin dispositivos vinculados" : "Bluetooth apagado"
+                        font.pixelSize: 11
+                        color: dashWidget.subTextColor
+                    }
+                }
+            }
+
+            // 5. Fila de utilidades: Do Not Disturb (SwayNC) + Recorder (wf-recorder)
             Row {
                 width: parent.width
                 height: 64
@@ -906,42 +1155,42 @@ function toggleScreenRecord() {
                     Behavior on scale { NumberAnimation { duration: 90 } }
 
                     Canvas {
-    id: camIconCanvas
-    width: 28
-    height: 20
-    anchors.centerIn: parent
-    antialiasing: true
+                        id: camIconCanvas
+                        width: 28
+                        height: 20
+                        anchors.centerIn: parent
+                        antialiasing: true
 
-    onPaint: {
-        const ctx = getContext("2d")
-        ctx.reset()
-        const c = dashWidget.recordingActive ? dashWidget.accentTextColor : dashWidget.textColor
-        ctx.fillStyle = c
+                        onPaint: {
+                            const ctx = getContext("2d")
+                            ctx.reset()
+                            const c = dashWidget.recordingActive ? dashWidget.accentTextColor : dashWidget.textColor
+                            ctx.fillStyle = c
 
-        // Cuerpo de la cámara
-        ctx.beginPath()
-        ctx.moveTo(4, 4)
-        ctx.lineTo(15, 4)
-        ctx.quadraticCurveTo(17, 4, 17, 6)
-        ctx.lineTo(17, 14)
-        ctx.quadraticCurveTo(17, 16, 15, 16)
-        ctx.lineTo(4, 16)
-        ctx.quadraticCurveTo(2, 16, 2, 14)
-        ctx.lineTo(2, 6)
-        ctx.quadraticCurveTo(2, 4, 4, 4)
-        ctx.closePath()
-        ctx.fill()
+                            // Cuerpo de la cámara
+                            ctx.beginPath()
+                            ctx.moveTo(4, 4)
+                            ctx.lineTo(15, 4)
+                            ctx.quadraticCurveTo(17, 4, 17, 6)
+                            ctx.lineTo(17, 14)
+                            ctx.quadraticCurveTo(17, 16, 15, 16)
+                            ctx.lineTo(4, 16)
+                            ctx.quadraticCurveTo(2, 16, 2, 14)
+                            ctx.lineTo(2, 6)
+                            ctx.quadraticCurveTo(2, 4, 4, 4)
+                            ctx.closePath()
+                            ctx.fill()
 
-        // Lente derecha
-        ctx.beginPath()
-        ctx.moveTo(18, 7.5)
-        ctx.lineTo(25, 4.5)
-        ctx.lineTo(25, 15.5)
-        ctx.lineTo(18, 12.5)
-        ctx.closePath()
-        ctx.fill()
-    }
-}
+                            // Lente derecha
+                            ctx.beginPath()
+                            ctx.moveTo(18, 7.5)
+                            ctx.lineTo(25, 4.5)
+                            ctx.lineTo(25, 15.5)
+                            ctx.lineTo(18, 12.5)
+                            ctx.closePath()
+                            ctx.fill()
+                        }
+                    }
 
                     MouseArea {
                         id: recArea
@@ -952,7 +1201,124 @@ function toggleScreenRecord() {
                 }
             }
 
-            // 6. Reproductor MPRIS abajo del todo con carátula y barra ondulada interactiva
+            // 6. Fila entre utilidades y mediaCard: Night Light (hyprsunset) + Perfil de energía
+            Row {
+                width: parent.width
+                height: 64
+                spacing: 10
+
+                // Botón Night Light (hyprsunset)
+                Rectangle {
+                    width: (parent.width - parent.spacing) * 0.64
+                    height: parent.height
+                    radius: 22
+                    color: dashWidget.nightLightActive ? dashWidget.accentColor : dashWidget.tileColor
+                    border.width: 1
+                    border.color: dashWidget.nightLightActive ? dashWidget.accentColor : dashWidget.lineColor
+                    scale: nlArea.pressed ? 0.97 : 1.0
+                    Behavior on color { ColorAnimation { duration: 200 } }
+                    Behavior on scale { NumberAnimation { duration: 90 } }
+
+                    Row {
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 12
+                        spacing: 10
+
+                        Rectangle {
+                            width: 42
+                            height: 42
+                            radius: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: dashWidget.nightLightActive ? dashWidget.surfaceColor : dashWidget.lineColor
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "☾"
+                                font.pixelSize: 18
+                                color: dashWidget.nightLightActive ? dashWidget.accentColor : dashWidget.textColor
+                            }
+                        }
+
+                        Column {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - 62
+                            spacing: 1
+
+                            Text {
+                                width: parent.width
+                                text: "Night Light"
+                                color: dashWidget.nightLightActive ? dashWidget.accentTextColor : dashWidget.textColor
+                                font.pixelSize: 13
+                                font.bold: true
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                width: parent.width
+                                text: dashWidget.nightLightActive ? "On" : "Off"
+                                color: dashWidget.nightLightActive ? dashWidget.accentTextColor : dashWidget.subTextColor
+                                opacity: dashWidget.nightLightActive ? 0.9 : 1.0
+                                font.pixelSize: 11
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: nlArea
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: dashWidget.toggleNightLight()
+                    }
+                }
+
+                // Botón Perfil de energía (Eco / Bal / Perf)
+                Rectangle {
+                    width: (parent.width - parent.spacing) * 0.36
+                    height: parent.height
+                    radius: 22
+                    color: dashWidget.powerProfile === "performance"
+                        ? dashWidget.accentColor
+                        : (ppArea.containsMouse ? dashWidget.lineColor : dashWidget.tileColor)
+                    border.width: 1
+                    border.color: dashWidget.powerProfile === "performance" ? dashWidget.accentColor : dashWidget.lineColor
+                    scale: ppArea.pressed ? 0.97 : 1.0
+                    Behavior on color { ColorAnimation { duration: 200 } }
+                    Behavior on scale { NumberAnimation { duration: 90 } }
+
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 2
+
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: dashWidget.powerProfile === "power-saver"
+                                ? ""
+                                : (dashWidget.powerProfile === "performance" ? "" : "⚖")
+                            font.pixelSize: 15
+                            color: dashWidget.powerProfile === "performance" ? dashWidget.accentTextColor : dashWidget.accentColor
+                        }
+
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: dashWidget.powerProfileLabel
+                            color: dashWidget.powerProfile === "performance" ? dashWidget.accentTextColor : dashWidget.textColor
+                            font.pixelSize: 12
+                            font.bold: true
+                        }
+                    }
+
+                    MouseArea {
+                        id: ppArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: dashWidget.cyclePowerProfile()
+                    }
+                }
+            }
+
+            // 7. Reproductor MPRIS con carátula y barra ondulada interactiva
             Rectangle {
                 id: mediaCard
                 width: parent.width
@@ -1217,6 +1583,377 @@ function toggleScreenRecord() {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: dashWidget.seekRelativeSeconds(5)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 8. Fila inferior: Nombre de usuario en sesión + Botón de Apagado con pop-up
+            Row {
+                width: parent.width
+                height: 54
+                spacing: 10
+
+                // Módulo del nombre de usuario en sesión
+                Rectangle {
+                    id: userBadge
+                    width: (parent.width - parent.spacing) * 0.56
+                    height: parent.height
+                    radius: 20
+                    color: dashWidget.tileColor
+                    border.width: 1
+                    border.color: dashWidget.lineColor
+
+                    Row {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 8
+
+                        Canvas {
+                            id: userIconCanvas
+                            width: 18
+                            height: 18
+                            anchors.verticalCenter: parent.verticalCenter
+                            antialiasing: true
+                            onPaint: {
+                                const ctx = getContext("2d")
+                                ctx.reset()
+                                ctx.strokeStyle = dashWidget.accentColor
+                                ctx.fillStyle = dashWidget.accentColor
+                                ctx.lineWidth = 1.9
+
+                                // Cabeza
+                                ctx.beginPath()
+                                ctx.arc(9, 6, 3.2, 0, Math.PI * 2, false)
+                                ctx.fill()
+
+                                // Hombros
+                                ctx.beginPath()
+                                ctx.arc(9, 16.5, 5.5, Math.PI, 0, false)
+                                ctx.stroke()
+                            }
+                        }
+
+                        Column {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - 26
+                            spacing: 1
+
+                            Text {
+                                width: parent.width
+                                text: dashWidget.sessionUser
+                                color: dashWidget.textColor
+                                font.pixelSize: 13
+                                font.bold: true
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                width: parent.width
+                                text: "sesión activa"
+                                color: dashWidget.subTextColor
+                                font.pixelSize: 10
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+                }
+
+                // Botón de Apagado / Energía que abre el PopupWindow
+                Rectangle {
+                    id: powerBtn
+                    width: (parent.width - parent.spacing) * 0.44
+                    height: parent.height
+                    radius: 20
+                    color: dashWidget.powerPopupOpen
+                        ? dashWidget.accentColor
+                        : (powerArea.containsMouse ? dashWidget.lineColor : dashWidget.tileColor)
+                    border.width: 1
+                    border.color: dashWidget.powerPopupOpen ? dashWidget.accentColor : dashWidget.lineColor
+                    scale: powerArea.pressed ? 0.96 : 1.0
+                    Behavior on color { ColorAnimation { duration: 200 } }
+                    Behavior on scale { NumberAnimation { duration: 90 } }
+
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 7
+
+                        Canvas {
+                            id: powerIconCanvas
+                            width: 19
+                            height: 19
+                            anchors.verticalCenter: parent.verticalCenter
+                            antialiasing: true
+                            onPaint: {
+                                const ctx = getContext("2d")
+                                ctx.reset()
+                                ctx.strokeStyle = dashWidget.powerPopupOpen ? dashWidget.accentTextColor : dashWidget.accentColor
+                                ctx.lineWidth = 2.1
+                                ctx.lineCap = "round"
+                                ctx.beginPath()
+                                ctx.arc(9.5, 10.5, 5.8, Math.PI * 1.25, Math.PI * 1.75, true)
+                                ctx.stroke()
+                                ctx.beginPath()
+                                ctx.moveTo(9.5, 2.8)
+                                ctx.lineTo(9.5, 9.5)
+                                ctx.stroke()
+                            }
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Apagado"
+                            color: dashWidget.powerPopupOpen ? dashWidget.accentTextColor : dashWidget.textColor
+                            font.pixelSize: 12
+                            font.bold: true
+                        }
+                    }
+
+                    MouseArea {
+                        id: powerArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: dashWidget.togglePowerPopup()
+                    }
+
+                    // Pop-up flotante anclado al botón de Apagado con confirmación Sí / No
+                    PopupWindow {
+                        id: powerPopup
+                        anchor.item: powerBtn
+                        anchor.edges: Edges.Top
+                        anchor.gravity: Edges.Top
+                        anchor.margins.bottom: 8
+                        visible: dashWidget.powerPopupOpen
+                        implicitWidth: 210
+                        implicitHeight: 158
+                        color: "transparent"
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 20
+                            color: dashWidget.surfaceColor
+                            border.width: 1
+                            border.color: dashWidget.lineColor
+                            focus: true
+                            Keys.onEscapePressed: {
+                                if (dashWidget.pendingPowerAction !== "") {
+                                    dashWidget.cancelPowerAction()
+                                } else {
+                                    dashWidget.powerPopupOpen = false
+                                }
+                            }
+
+                            // Vista 1: Selección de acción de energía
+                            Column {
+                                visible: dashWidget.pendingPowerAction === ""
+                                anchors.fill: parent
+                                anchors.margins: 8
+                                spacing: 5
+
+                                Text {
+                                    width: parent.width
+                                    leftPadding: 6
+                                    text: "Energía del sistema"
+                                    color: dashWidget.subTextColor
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                }
+
+                                Rectangle {
+                                    width: parent.width
+                                    height: 28
+                                    radius: 10
+                                    color: popLockArea.containsMouse ? dashWidget.lineColor : dashWidget.tileColor
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.left: parent.left
+                                        anchors.leftMargin: 10
+                                        text: "Bloquear sesión"
+                                        color: dashWidget.textColor
+                                        font.pixelSize: 12
+                                        font.bold: true
+                                    }
+
+                                    MouseArea {
+                                        id: popLockArea
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: dashWidget.requestPowerAction("lock")
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: parent.width
+                                    height: 28
+                                    radius: 10
+                                    color: popSuspArea.containsMouse ? dashWidget.lineColor : dashWidget.tileColor
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.left: parent.left
+                                        anchors.leftMargin: 10
+                                        text: "Suspender"
+                                        color: dashWidget.textColor
+                                        font.pixelSize: 12
+                                        font.bold: true
+                                    }
+
+                                    MouseArea {
+                                        id: popSuspArea
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: dashWidget.requestPowerAction("suspend")
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: parent.width
+                                    height: 28
+                                    radius: 10
+                                    color: popRebArea.containsMouse ? dashWidget.lineColor : dashWidget.tileColor
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.left: parent.left
+                                        anchors.leftMargin: 10
+                                        text: "Reiniciar"
+                                        color: dashWidget.textColor
+                                        font.pixelSize: 12
+                                        font.bold: true
+                                    }
+
+                                    MouseArea {
+                                        id: popRebArea
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: dashWidget.requestPowerAction("reboot")
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: parent.width
+                                    height: 30
+                                    radius: 10
+                                    color: popOffArea.containsMouse ? dashWidget.accentColor : dashWidget.tileColor
+                                    border.width: 1
+                                    border.color: dashWidget.accentColor
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "Apagar PC"
+                                        color: popOffArea.containsMouse ? dashWidget.accentTextColor : dashWidget.accentColor
+                                        font.pixelSize: 12
+                                        font.bold: true
+                                    }
+
+                                    MouseArea {
+                                        id: popOffArea
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: dashWidget.requestPowerAction("poweroff")
+                                    }
+                                }
+                            }
+
+                            // Vista 2: Confirmación "¿Quieres hacer la opción?" con Sí / No
+                            Column {
+                                visible: dashWidget.pendingPowerAction !== ""
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                spacing: 10
+
+                                Text {
+                                    width: parent.width
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: "Confirmar acción"
+                                    color: dashWidget.subTextColor
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                }
+
+                                Item {
+                                    width: parent.width
+                                    height: 54
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        width: parent.width
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.WordWrap
+                                        text: dashWidget.pendingPowerPrompt
+                                        color: dashWidget.textColor
+                                        font.pixelSize: 15
+                                        font.bold: true
+                                    }
+                                }
+
+                                Row {
+                                    width: parent.width
+                                    height: 36
+                                    spacing: 8
+
+                                    Rectangle {
+                                        width: (parent.width - parent.spacing) / 2
+                                        height: parent.height
+                                        radius: 12
+                                        color: confirmNoArea.containsMouse ? dashWidget.lineColor : dashWidget.tileColor
+                                        border.width: 1
+                                        border.color: dashWidget.lineColor
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "No"
+                                            color: dashWidget.textColor
+                                            font.pixelSize: 13
+                                            font.bold: true
+                                        }
+
+                                        MouseArea {
+                                            id: confirmNoArea
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: dashWidget.cancelPowerAction()
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        width: (parent.width - parent.spacing) / 2
+                                        height: parent.height
+                                        radius: 12
+                                        color: confirmYesArea.containsMouse
+                                            ? dashWidget.accentColor
+                                            : (dashWidget.pendingPowerAction === "poweroff" ? dashWidget.tileColor : dashWidget.accentColor)
+                                        border.width: 1
+                                        border.color: dashWidget.accentColor
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "Sí"
+                                            color: (confirmYesArea.containsMouse || dashWidget.pendingPowerAction !== "poweroff")
+                                                ? dashWidget.accentTextColor
+                                                : dashWidget.accentColor
+                                            font.pixelSize: 13
+                                            font.bold: true
+                                        }
+
+                                        MouseArea {
+                                            id: confirmYesArea
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: dashWidget.confirmPowerAction()
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

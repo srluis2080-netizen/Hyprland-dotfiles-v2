@@ -23,7 +23,19 @@ Item {
     property int sessionCount: 1
     property string alarmSoundPath: ""
 
-    readonly property real progress: totalSeconds > 0 ? Math.max(0, Math.min(1, remainingSeconds / totalSeconds)) : 0
+    // Progreso objetivo según segundos restantes (0.0 a 1.0)
+    readonly property real targetProgress: totalSeconds > 0
+        ? Math.max(0, Math.min(1, remainingSeconds / totalSeconds))
+        : 0
+
+    // Progreso interpolado para que el anillo avance suave estilo Material You
+    property real smoothProgress: totalSeconds > 0
+        ? Math.max(0, Math.min(1, remainingSeconds / totalSeconds))
+        : 0
+
+    // Marca de tiempo (ms) del último tick de 1 segundo
+    property real lastTickMs: 0
+
     readonly property string formattedTime: {
         const m = Math.floor(remainingSeconds / 60)
         const s = remainingSeconds % 60
@@ -33,32 +45,42 @@ Item {
     implicitWidth: 270
     implicitHeight: 310
 
-    onProgressChanged: ringCanvas.requestPaint()
-    onAccentColorChanged: ringCanvas.requestPaint()
+    onSmoothProgressChanged: ringCanvas.requestPaint()
+    onRunningChanged: {
+        if (running) {
+            lastTickMs = Date.now()
+            smoothAnimTimer.running = true
+        }
+    }
+    onAccentColorChanged: {
+        ringCanvas.requestPaint()
+        playIconCanvas.requestPaint()
+    }
+    onAccentTextColorChanged: playIconCanvas.requestPaint()
     onLineColorChanged: ringCanvas.requestPaint()
     onTextColorChanged: resetIconCanvas.requestPaint()
 
-    function selectPreset(mins) {
-        running = false
-        selectedMinutes = mins
-        totalSeconds = mins * 60
-        remainingSeconds = totalSeconds
+    function syncVisualProgress() {
+        smoothProgress = targetProgress
         ringCanvas.requestPaint()
     }
 
-    function setCustomMinutes(mins) {
+    function selectPreset(mins) {
         const clamped = Math.max(1, Math.min(240, Math.round(mins)))
         running = false
         selectedMinutes = clamped
         totalSeconds = clamped * 60
         remainingSeconds = totalSeconds
-        ringCanvas.requestPaint()
+        syncVisualProgress()
+    }
+
+    function setCustomMinutes(mins) {
+        selectPreset(mins)
     }
 
     function resetTimer() {
         running = false
         remainingSeconds = totalSeconds
-        ringCanvas.requestPaint()
     }
 
     Process {
@@ -81,18 +103,52 @@ Item {
         running: timerWidget.running && timerWidget.remainingSeconds > 0
         repeat: true
         onTriggered: {
+            timerWidget.lastTickMs = Date.now()
             if (timerWidget.remainingSeconds > 0) {
                 timerWidget.remainingSeconds -= 1
                 if (timerWidget.remainingSeconds === 0) {
-                timerWidget.running = false
-                timerWidget.sessionCount += 1
-                timerWidget.triggerAlarm()
+                    timerWidget.running = false
+                    timerWidget.sessionCount += 1
+                    timerWidget.triggerAlarm()
+                }
             }
         }
     }
-}
 
-Column {
+    Timer {
+        id: smoothAnimTimer
+        interval: 30
+        running: true
+        repeat: true
+        onTriggered: {
+            let goal = timerWidget.targetProgress
+            if (timerWidget.running && timerWidget.totalSeconds > 0 && timerWidget.remainingSeconds > 0) {
+                const elapsedSec = Math.min(1.0, Math.max(0.0, (Date.now() - timerWidget.lastTickMs) / 1000.0))
+                const exactRem = Math.max(0, timerWidget.remainingSeconds - elapsedSec)
+                goal = Math.max(0, Math.min(1, exactRem / timerWidget.totalSeconds))
+            }
+
+            const diff = goal - timerWidget.smoothProgress
+            if (Math.abs(diff) < 0.0005) {
+                if (timerWidget.smoothProgress !== goal) {
+                    timerWidget.smoothProgress = goal
+                }
+                return
+            }
+
+            const factor = timerWidget.running ? 0.35 : 0.22
+            timerWidget.smoothProgress += diff * factor
+        }
+    }
+
+    Component.onCompleted: {
+        lastTickMs = Date.now()
+        syncVisualProgress()
+        resetIconCanvas.requestPaint()
+        playIconCanvas.requestPaint()
+    }
+
+    Column {
         anchors.centerIn: parent
         spacing: 14
 
@@ -115,7 +171,7 @@ Column {
                 border.color: timerWidget.lineColor
                 Behavior on color { ColorAnimation { duration: 400 } }
 
-                // Anillo de progreso que se va acabando según pasa el tiempo
+                // Anillo de progreso fluido que se va acabando según pasa el tiempo
                 Canvas {
                     id: ringCanvas
                     anchors.fill: parent
@@ -143,10 +199,10 @@ Column {
                         ctx.strokeStyle = timerWidget.lineColor
                         ctx.stroke()
 
-                        // Arco restante (se consume en sentido antihorario o horario desde arriba)
-                        if (timerWidget.progress > 0) {
+                        // Arco restante fluido
+                        if (timerWidget.smoothProgress > 0) {
                             const startAng = -Math.PI / 2
-                            const endAng = startAng + (Math.PI * 2 * timerWidget.progress)
+                            const endAng = startAng + (Math.PI * 2 * timerWidget.smoothProgress)
                             ctx.beginPath()
                             ctx.arc(cx, cy, r, startAng, endAng, false)
                             ctx.lineWidth = thick
@@ -264,6 +320,7 @@ Column {
 
                 // Triángulo Play
                 Canvas {
+                    id: playIconCanvas
                     visible: !timerWidget.running
                     width: 18
                     height: 18
@@ -273,7 +330,7 @@ Column {
                     onPaint: {
                         const ctx = getContext("2d")
                         ctx.reset()
-                        ctx.fillStyle = timerWidget.onAccentColor
+                        ctx.fillStyle = timerWidget.accentTextColor
                         ctx.beginPath()
                         ctx.moveTo(4, 2)
                         ctx.lineTo(16, 9)
@@ -288,8 +345,8 @@ Column {
                     visible: timerWidget.running
                     anchors.centerIn: parent
                     spacing: 4
-                    Rectangle { width: 4; height: 14; radius: 2; color: timerWidget.onAccentColor }
-                    Rectangle { width: 4; height: 14; radius: 2; color: timerWidget.onAccentColor }
+                    Rectangle { width: 4; height: 14; radius: 2; color: timerWidget.accentTextColor }
+                    Rectangle { width: 4; height: 14; radius: 2; color: timerWidget.accentTextColor }
                 }
 
                 MouseArea {
@@ -299,6 +356,7 @@ Column {
                     onClicked: {
                         if (timerWidget.remainingSeconds === 0) {
                             timerWidget.remainingSeconds = timerWidget.totalSeconds
+                            timerWidget.smoothProgress = timerWidget.targetProgress
                         }
                         timerWidget.running = !timerWidget.running
                     }
@@ -328,7 +386,7 @@ Column {
                     Text {
                         anchors.centerIn: parent
                         text: modelData + "m"
-                        color: isSelected ? timerWidget.onAccentColor : timerWidget.subTextColor
+                        color: isSelected ? timerWidget.accentTextColor : timerWidget.subTextColor
                         font.pixelSize: 12
                         font.bold: true
                         Behavior on color { ColorAnimation { duration: 220 } }
@@ -344,6 +402,7 @@ Column {
                 }
             }
         }
+
         // --- Fila inferior: selector personalizado (- [N min] +) ---
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -392,6 +451,7 @@ Column {
                     spacing: 4
 
                     Text {
+                        id: minValueText
                         text: timerWidget.selectedMinutes
                         color: timerWidget.textColor
                         font.pixelSize: 13
@@ -403,7 +463,7 @@ Column {
                         color: timerWidget.subTextColor
                         font.pixelSize: 11
                         font.bold: true
-                        anchors.baseline: parent.children[0].baseline
+                        anchors.baseline: minValueText.baseline
                     }
                 }
 

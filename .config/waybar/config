@@ -11,7 +11,7 @@
     "modules-left": [
         "hyprland/workspaces",
         "user",
-        "bluetooth",
+        //"bluetooth",
         "tray",
         "custom/kdeconnect"
     ],
@@ -19,11 +19,11 @@
        "group/reloj-notification"
     ],
     "modules-right": [
-        "power-profiles-daemon",
+        //"power-profiles-daemon",
         "pulseaudio",
         "cpu",
         "memory",
-        "custom/nightlight",
+        //"custom/nightlight",
         //"backlight",
         "temperature",
         "custom/power"
