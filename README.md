@@ -11,7 +11,7 @@ Este repositorio ya viene organizado siguiendo la estructura real de `~/.config/
 ## Capturas de pantalla
 
 ### Widgets de Quickshell - Panel - Reloj - Clima
-<img width="896" height="1200" alt="Collage-widgets" src="./Screenshots/Collage-widgets.jpeg" />
+<img width="896" height="1200" alt="Collage-widgets" src="./Screenshots/Collage-widgets.png" />
 
 
 ### Barra de estado
