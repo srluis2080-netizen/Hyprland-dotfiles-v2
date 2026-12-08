@@ -1,4 +1,9 @@
-@define-color cc-bg ##1a1111;
-@define-color notif-bg ##271d1d;
-@define-color notif-border ##ffb3b0;
-@define-color text-color ##f0dedd;
+@define-color bg #0c0f0a;
+@define-color fg #e1e4da;
+@define-color fg_dim #c3c8bc;
+@define-color accent #a6d394;
+@define-color red #a6d394;
+@define-color surface #11140f;
+@define-color surface2 #1d211b;
+@define-color overlay #272b25;
+@define-color mute #32362f;

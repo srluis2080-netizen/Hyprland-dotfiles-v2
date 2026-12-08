@@ -22,6 +22,7 @@ Item {
     property int ramPercent: 21
     property int diskPercent: 35
     property int volumePercent: 50
+    property real visualVolumePercent: volumePercent
     property bool muted: false
 
     property bool btPowered: false
@@ -110,12 +111,19 @@ Item {
         userIconCanvas.requestPaint()
         camIconCanvas.requestPaint()
     }
-    onVolumePercentChanged: volumeCanvas.requestPaint()
+    onVisualVolumePercentChanged: volumeCanvas.requestPaint()
     onMutedChanged: volumeCanvas.requestPaint()
     onBtPoweredChanged: btIconCanvas.requestPaint()
     onRecordingActiveChanged: camIconCanvas.requestPaint()
     onMediaProgressChanged: mediaWaveCanvas.requestPaint()
     onMediaStatusChanged: mediaWaveCanvas.requestPaint()
+
+    Behavior on visualVolumePercent {
+        NumberAnimation {
+            duration: 120
+            easing.type: Easing.OutCubic
+        }
+    }
 
     // --- Reloj y fecha ---
     SystemClock {
@@ -270,14 +278,20 @@ Item {
                     if (!isNaN(dk)) dashWidget.diskPercent = Math.max(0, Math.min(100, dk))
                 } else {
                     if (txt.indexOf("Volume:") === 0) {
-                        const m = txt.match(/Volume:\s*([0-9.]+)/)
-                        if (m) dashWidget.volumePercent = Math.max(0, Math.min(100, Math.round(parseFloat(m[1]) * 100)))
-                        dashWidget.muted = txt.indexOf("[MUTED]") !== -1
+                        if (!volSetProc.running && !volArea.pressed) {
+                            const m = txt.match(/Volume:\s*([0-9.]+)/)
+                            if (m) dashWidget.volumePercent = Math.max(0, Math.min(100, Math.round(parseFloat(m[1]) * 100)))
+                            dashWidget.muted = txt.indexOf("[MUTED]") !== -1
+                        }
                     } else if (txt.indexOf("%") !== -1) {
-                        const pm = txt.match(/([0-9]+)%/)
-                        if (pm) dashWidget.volumePercent = Math.max(0, Math.min(100, parseInt(pm[1], 10)))
+                        if (!volSetProc.running && !volArea.pressed) {
+                            const pm = txt.match(/([0-9]+)%/)
+                            if (pm) dashWidget.volumePercent = Math.max(0, Math.min(100, parseInt(pm[1], 10)))
+                        }
                     } else if (txt.indexOf("Mute:") === 0) {
-                        dashWidget.muted = txt.indexOf("yes") !== -1
+                        if (!volSetProc.running && !volArea.pressed) {
+                            dashWidget.muted = txt.indexOf("yes") !== -1
+                        }
                     }
                 }
                 lineIdx += 1
@@ -774,7 +788,7 @@ Item {
                         const startX = volCard.barStartX
                         const endX = volCard.barEndX
                         const trackW = Math.max(24, endX - startX)
-                        const frac = dashWidget.muted ? 0 : Math.max(0, Math.min(1, dashWidget.volumePercent / 100))
+                        const frac = dashWidget.muted ? 0 : Math.max(0, Math.min(1, dashWidget.visualVolumePercent / 100))
                         const activeW = trackW * frac
                         const activeEndX = startX + activeW
                         const divX = Math.min(endX - 3, activeEndX + 5)

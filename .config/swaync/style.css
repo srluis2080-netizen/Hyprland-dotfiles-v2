@@ -5,15 +5,7 @@
    ========================================================== */
 
 /* ---------- PALETA ---------- */
-@define-color bg #000000;
-@define-color fg #F2F2F2;
-@define-color fg_dim #8C8C8C;
-@define-color accent #D71921;
-@define-color red #D71921;
-@define-color surface #0E0E0E;
-@define-color surface2 #1A1A1A;
-@define-color overlay #2A2A2A;
-@define-color mute #4A4A4A;
+@import "colors.css";
 
 /* ---------- GLOBAL ---------- */
 * {
@@ -52,9 +44,14 @@ button:focus {
   padding: 6px;
 }
 
+/* Notificación flotante crítica: se mantiene intacta como ya la tienes */
 .floating-notifications.background .notification-row .notification-background .notification.critical {
-  background: @accent;
-  border: none;
+  background: @surface2;
+  border: 1.5px solid @accent;
+  border-radius: 24px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  margin: 8px;
+  padding: 8px;
 }
 
 /* ==========================================================
@@ -175,11 +172,11 @@ button:focus {
 .widget-volume,
 .widget-backlight,
 .widget-slider {
-  margin: 6px 12px;
-  padding: 10px 18px;
+  margin: 6px 10px;
+  padding: 10px 16px;
   background: @surface2;
-  border: none;
-  border-radius: 99px;
+  border: 1px solid alpha(@overlay, 0.65);
+  border-radius: 22px;
   color: @fg;
 }
 
@@ -189,15 +186,15 @@ button:focus {
   font-family: "JetBrainsMono Nerd Font Mono", monospace;
   font-size: 16px;
   color: @fg;
-  min-width: 20px;
+  min-width: 22px;
 }
 
 .widget-volume trough,
 .widget-backlight trough,
 .widget-slider trough {
   background: @overlay;
-  border-radius: 99px;
-  min-height: 14px;
+  border-radius: 999px;
+  min-height: 12px;
   margin: 0 8px;
 }
 
@@ -205,18 +202,18 @@ button:focus {
 .widget-backlight highlight,
 .widget-slider highlight {
   background: @accent;
-  border-radius: 99px;
-  min-height: 14px;
+  border-radius: 999px;
+  min-height: 12px;
 }
 
 .widget-volume slider,
 .widget-backlight slider,
 .widget-slider slider {
   background: @fg;
-  border: none;
-  border-radius: 99px;
-  min-width: 22px;
-  min-height: 22px;
+  border: 2px solid @accent;
+  border-radius: 999px;
+  min-width: 20px;
+  min-height: 20px;
   margin: -5px;
 }
 

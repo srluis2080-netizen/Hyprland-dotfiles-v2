@@ -1,0 +1,405 @@
+/* ==========================================================
+   SwayNC - estilo Material You (paleta fija)
+   Tarjetas tonales redondeadas, sin bordes gruesos ni brillos,
+   estado activo en rojo.
+   ========================================================== */
+
+/* ---------- PALETA ---------- */
+@import "colors.css";
+
+/* ---------- GLOBAL ---------- */
+* {
+  font-family: "Ndot 57", "JetBrainsMono Nerd Font", "Noto Sans CJK JP", sans-serif;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+button,
+switch {
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+button:focus {
+  outline: none;
+}
+
+/* ==========================================================
+   NOTIFICACIONES FLOTANTES
+   ========================================================== */
+
+.floating-notifications,
+.floating-notifications .notification-row,
+.floating-notifications .notification-background {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+
+.floating-notifications.background .notification-row .notification-background .notification {
+  background: alpha(@surface, 0.96);
+  border-radius: 24px;
+  border: 1px solid @overlay;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  margin: 8px;
+  padding: 6px;
+}
+
+.floating-notifications.background .notification-row .notification-background .notification.critical {
+  background: #0E0E0E;
+  border: 1px solid @accent;
+}
+
+/* ==========================================================
+   CENTRO DE CONTROL
+   ========================================================== */
+
+.control-center {
+  background: alpha(@surface, 0.96);
+  border-radius: 28px;
+  border: 1px solid @overlay;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+  margin: 8px;
+  padding: 8px;
+}
+
+/* ---------- Titulo + boton Clear ---------- */
+.widget-title {
+  margin: 10px 16px 4px 16px;
+  font-size: 18px;
+  color: @fg;
+}
+
+.widget-title > button {
+  background: @overlay;
+  color: @fg;
+  border: none;
+  border-radius: 99px;
+  padding: 6px 18px;
+  font-size: 13px;
+}
+
+.widget-title > button:hover {
+  background: @mute;
+}
+
+/* ---------- No molestar ---------- */
+.widget-dnd {
+  margin: 6px 12px;
+  padding: 10px 18px;
+  background: @surface2;
+  border-radius: 99px;
+  color: @fg;
+  font-size: 14px;
+}
+
+.widget-dnd > switch {
+  background: @overlay;
+  border: none;
+  border-radius: 99px;
+  min-width: 52px;
+  min-height: 30px;
+}
+
+.widget-dnd > switch:checked {
+  background: @accent;
+}
+
+.widget-dnd > switch slider {
+  background: @fg_dim;
+  border: none;
+  border-radius: 99px;
+  min-width: 22px;
+  min-height: 22px;
+  margin: 4px;
+}
+
+.widget-dnd > switch:checked slider {
+  background: @fg;
+}
+
+/* ---------- Cuadricula de botones ---------- */
+.widget-buttons-grid {
+  margin: 6px 12px;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+}
+
+.widget-buttons-grid > flowbox > flowboxchild {
+  padding: 0;
+}
+
+.widget-buttons-grid button {
+  margin: 3px;
+  padding: 10px 12px;
+  background: @surface2;
+  color: @fg;
+  border: none;
+  border-radius: 20px;
+  min-width: 60px;
+  min-height: 56px;
+}
+
+.widget-buttons-grid button label {
+  font-family: "JetBrainsMono Nerd Font Mono", "JetBrainsMono NF",
+               "Symbols Nerd Font Mono", monospace;
+  font-size: 22px;
+  color: @fg;
+}
+
+.widget-buttons-grid button:hover {
+  background: @overlay;
+}
+
+.widget-buttons-grid button.toggle:checked {
+  background: @accent;
+}
+
+.widget-buttons-grid button.toggle:checked label {
+  color: @fg;
+}
+
+.widget-buttons-grid button.toggle:checked:hover {
+  background: shade(@accent, 1.12);
+}
+
+/* ---------- Deslizadores (volumen / brillo) ---------- */
+.widget-volume,
+.widget-backlight,
+.widget-slider {
+  margin: 6px 12px;
+  padding: 10px 18px;
+  background: @surface2;
+  border: none;
+  border-radius: 99px;
+  color: @fg;
+}
+
+.widget-volume label,
+.widget-backlight label,
+.widget-slider label {
+  font-family: "JetBrainsMono Nerd Font Mono", monospace;
+  font-size: 16px;
+  color: @fg;
+  min-width: 20px;
+}
+
+.widget-volume trough,
+.widget-backlight trough,
+.widget-slider trough {
+  background: @overlay;
+  border-radius: 99px;
+  min-height: 14px;
+  margin: 0 8px;
+}
+
+.widget-volume highlight,
+.widget-backlight highlight,
+.widget-slider highlight {
+  background: @accent;
+  border-radius: 99px;
+  min-height: 14px;
+}
+
+.widget-volume slider,
+.widget-backlight slider,
+.widget-slider slider {
+  background: @fg;
+  border: none;
+  border-radius: 99px;
+  min-width: 22px;
+  min-height: 22px;
+  margin: -5px;
+}
+
+/* ---------- Reproductor (MPRIS) ---------- */
+.widget-mpris {
+  margin: 6px 12px;
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+.widget-mpris-player {
+  background: @surface2;
+  border-radius: 24px;
+  padding: 14px;
+  margin: 0;
+}
+
+.widget-mpris-album-art {
+  border-radius: 16px;
+}
+
+.widget-mpris-title {
+  font-weight: 800;
+  font-size: 14px;
+  color: @fg;
+  margin: 4px 8px 0 8px;
+}
+
+.widget-mpris-subtitle {
+  font-size: 12px;
+  color: @fg_dim;
+  margin: 0 8px 4px 8px;
+}
+
+.widget-mpris button {
+  background: @overlay;
+  color: @fg;
+  border: none;
+  border-radius: 99px;
+  padding: 6px;
+  margin: 4px;
+  min-width: 32px;
+  min-height: 32px;
+}
+
+.widget-mpris button:hover {
+  background: @mute;
+}
+
+/* ==========================================================
+   NOTIFICACIONES DENTRO DEL CENTRO DE CONTROL
+   ========================================================== */
+
+/* Sin cuadros grises detras de las tarjetas */
+.control-center .notification-row,
+.control-center .notification-background,
+.control-center .notification-group,
+.notification-group,
+.notification-group-headers {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+
+.control-center .notification-row .notification-background .notification {
+  background: @surface2;
+  border: none;
+  border-radius: 24px;
+  margin: 6px 8px;
+  padding: 12px 16px;
+}
+
+.control-center .notification-row .notification-background .notification.critical {
+  background: @accent;
+}
+
+.control-center .notification-content {
+  margin: 0;
+  padding: 0;
+}
+
+/* Boton de cerrar (circular) */
+.close-button {
+  background: @overlay;
+  color: @fg;
+  border: none;
+  border-radius: 99px;
+  padding: 0;
+  margin: 6px;
+  min-width: 24px;
+  min-height: 24px;
+}
+
+.close-button:hover {
+  background: @accent;
+}
+
+/* Botones de accion de la notificacion */
+.notification-action {
+  background: @overlay;
+  color: @fg;
+  border: none;
+  border-radius: 99px;
+  padding: 6px 14px;
+  margin: 6px 3px 0 3px;
+  font-size: 13px;
+}
+
+.notification-action:hover {
+  background: @mute;
+}
+
+.notification-default-action {
+  border-radius: 24px;
+}
+
+/* Texto */
+.summary {
+  font-weight: 700;
+  font-size: 14px;
+  color: @fg;
+  padding: 2px 4px;
+}
+
+.body {
+  font-size: 12px;
+  color: @fg_dim;
+  padding: 2px 4px;
+}
+
+.time {
+  font-size: 11px;
+  color: @fg_dim;
+}
+
+.notification.critical .summary,
+.notification.critical .body,
+.notification.critical .time {
+  color: @fg;
+}
+
+/* ---------- Grupos de notificaciones ---------- */
+.notification-group-headers {
+  margin: 6px 12px;
+  color: @fg;
+  font-size: 15px;
+}
+
+.notification-group-icon {
+  color: @fg_dim;
+}
+
+.notification-group-close-all-button,
+.notification-group-collapse-button {
+  background: @overlay;
+  color: @fg;
+  border: none;
+  border-radius: 99px;
+  padding: 4px 10px;
+  margin: 0 3px;
+}
+
+.notification-group-close-all-button:hover,
+.notification-group-collapse-button:hover {
+  background: @mute;
+}
+
+/* ---------- Barras de progreso ---------- */
+progressbar {
+  background: transparent;
+  border-radius: 99px;
+  min-height: 8px;
+}
+
+progressbar trough {
+  background: @overlay;
+  border: none;
+  border-radius: 99px;
+  min-height: 8px;
+}
+
+progressbar progress {
+  background: @accent;
+  border: none;
+  border-radius: 99px;
+  min-height: 8px;
+}
+
+/* ---------- Lista vacia ---------- */
+.control-center-list-placeholder {
+  color: @fg_dim;
+  opacity: 0.6;
+}
