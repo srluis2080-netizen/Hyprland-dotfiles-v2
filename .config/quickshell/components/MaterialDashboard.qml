@@ -13,6 +13,7 @@ Item {
     property color subTextColor: "#8E8E8E"
     property color accentColor: "#D71921"
     property color accentTextColor: "#F2F2F2"
+    property string paletteFontFamily: "Ndot 57"
 
     // Nombre de usuario en sesión (se actualiza automáticamente al iniciar)
     property string sessionUser: "usuario"
@@ -39,6 +40,7 @@ Item {
     property bool btMenuOpen: false
     property var btPairedDevices: [] // [{ mac, name, connected, battery }]
 
+    property bool palettePopupOpen: false
     property bool powerPopupOpen: false
     property string pendingPowerAction: "" // "", "lock", "suspend", "reboot", "poweroff"
 
@@ -90,7 +92,16 @@ Item {
     onPowerPopupOpenChanged: {
         if (!dashWidget.powerPopupOpen) {
             dashWidget.pendingPowerAction = ""
+        } else {
+            dashWidget.palettePopupOpen = false
         }
+    }
+
+    onPalettePopupOpenChanged: {
+        if (dashWidget.palettePopupOpen) {
+            dashWidget.powerPopupOpen = false
+        }
+        paletteTriIcon.requestPaint()
     }
 
     onVisualCpuPercentChanged: ringsCanvas.requestPaint()
@@ -108,11 +119,13 @@ Item {
         powerIconCanvas.requestPaint()
         userIconCanvas.requestPaint()
         camIconCanvas.requestPaint()
+        paletteTriIcon.requestPaint()
     }
     onLineColorChanged: {
         ringsCanvas.requestPaint()
         volumeCanvas.requestPaint()
         mediaWaveCanvas.requestPaint()
+        paletteTriIcon.requestPaint()
     }
     onTextColorChanged: {
         ringsCanvas.requestPaint()
@@ -122,7 +135,9 @@ Item {
         powerIconCanvas.requestPaint()
         userIconCanvas.requestPaint()
         camIconCanvas.requestPaint()
+        paletteTriIcon.requestPaint()
     }
+    onSubTextColorChanged: paletteTriIcon.requestPaint()
     onVisualVolumePercentChanged: volumeCanvas.requestPaint()
     onMutedChanged: volumeCanvas.requestPaint()
     onBtPoweredChanged: btIconCanvas.requestPaint()
@@ -208,7 +223,7 @@ Item {
             "awk '/MemTotal:/ {t=$2} /MemAvailable:/ {a=$2} END {if(t>0) {u=(t-a)/1048576; p=((t-a)/t)*100; printf \"%.1f %.0f\\n\", u, p}}' /proc/meminfo; " +
             "df -PB1 / | awk 'NR==2 {used=$3/1073741824; gsub(/%/,\"\",$5); printf \"%.1f %s\\n\", used, $5}'; " +
             "temp_c=''; " +
-            "for z in /sys/class/thermal/thermal_zone*/temp; do " +
+            "for z in /sys/class/thermal/thermal_zone2/temp; do " +
             "  [ -r \"$z\" ] || continue; " +
             "  raw=$(cat \"$z\" 2>/dev/null); " +
             "  if [ -n \"$raw\" ] && [ \"$raw\" -gt 0 ] 2>/dev/null; then " +
@@ -523,6 +538,10 @@ Item {
         btDevicesRefreshTimer.restart()
     }
 
+    function togglePalettePopup() {
+        dashWidget.palettePopupOpen = !dashWidget.palettePopupOpen
+    }
+
     function togglePowerPopup() {
         dashWidget.powerPopupOpen = !dashWidget.powerPopupOpen
     }
@@ -669,6 +688,7 @@ Item {
         powerIconCanvas.requestPaint()
         userIconCanvas.requestPaint()
         camIconCanvas.requestPaint()
+        paletteTriIcon.requestPaint()
     }
 
     Timer {
@@ -689,7 +709,7 @@ Item {
     }
 
     // --- Tarjeta contenedora principal ---
-   Rectangle {
+    Rectangle {
         id: dashBg
         anchors.fill: parent
         radius: 28
@@ -1167,7 +1187,6 @@ Item {
                 height: 64
                 spacing: 10
 
-                // Botón Do Not Disturb (SwayNC)
                 Rectangle {
                     width: (parent.width - parent.spacing) * 0.64
                     height: parent.height
@@ -1233,7 +1252,6 @@ Item {
                     }
                 }
 
-                // Botón Screen Recorder (wf-recorder)
                 Rectangle {
                     width: (parent.width - parent.spacing) * 0.36
                     height: parent.height
@@ -1258,7 +1276,6 @@ Item {
                             const c = dashWidget.recordingActive ? dashWidget.accentTextColor : dashWidget.textColor
                             ctx.fillStyle = c
 
-                            // Cuerpo de la cámara
                             ctx.beginPath()
                             ctx.moveTo(4, 4)
                             ctx.lineTo(15, 4)
@@ -1272,7 +1289,6 @@ Item {
                             ctx.closePath()
                             ctx.fill()
 
-                            // Lente derecha
                             ctx.beginPath()
                             ctx.moveTo(18, 7.5)
                             ctx.lineTo(25, 4.5)
@@ -1298,7 +1314,6 @@ Item {
                 height: 64
                 spacing: 10
 
-                // Botón Night Light (hyprsunset)
                 Rectangle {
                     width: (parent.width - parent.spacing) * 0.64
                     height: parent.height
@@ -1363,7 +1378,6 @@ Item {
                     }
                 }
 
-                // Botón Perfil de energía (Eco / Bal / Perf)
                 Rectangle {
                     width: (parent.width - parent.spacing) * 0.36
                     height: parent.height
@@ -1680,16 +1694,129 @@ Item {
                 }
             }
 
-            // 8. Fila inferior: Nombre de usuario en sesión + Botón de Apagado con pop-up
+            // 8. Fila inferior: Botón de paleta (tri-círculo) + Nombre de usuario en sesión + Botón de Apagado
             Row {
+                id: bottomRow
                 width: parent.width
                 height: 54
-                spacing: 10
+                spacing: 8
+
+                readonly property real paletteBtnW: 52
+                readonly property real powerBtnW: 88
+                readonly property real userBadgeW: Math.max(70, width - paletteBtnW - powerBtnW - spacing * 2)
+
+                // Botón de selector de paleta con círculo partido en 3 (mitad arriba + 2 cuartos abajo)
+                Rectangle {
+                    id: paletteBtn
+                    width: bottomRow.paletteBtnW
+                    height: parent.height
+                    radius: 20
+                    color: dashWidget.palettePopupOpen
+                        ? dashWidget.accentColor
+                        : (paletteArea.containsMouse ? dashWidget.lineColor : dashWidget.tileColor)
+                    border.width: 1
+                    border.color: dashWidget.palettePopupOpen ? dashWidget.accentColor : dashWidget.lineColor
+                    scale: paletteArea.pressed ? 0.96 : 1.0
+                    Behavior on color { ColorAnimation { duration: 200 } }
+                    Behavior on scale { NumberAnimation { duration: 90 } }
+
+                    Canvas {
+                        id: paletteTriIcon
+                        width: 24
+                        height: 24
+                        anchors.centerIn: parent
+                        antialiasing: true
+
+                        onPaint: {
+                            const ctx = getContext("2d")
+                            ctx.reset()
+                            const r = width / 2
+                            const c1 = dashWidget.palettePopupOpen ? dashWidget.accentTextColor : dashWidget.textColor
+                            const c2 = dashWidget.palettePopupOpen ? dashWidget.accentTextColor : dashWidget.accentColor
+                            const c3 = dashWidget.palettePopupOpen ? dashWidget.accentTextColor : dashWidget.subTextColor
+                            const gap = dashWidget.palettePopupOpen ? dashWidget.accentColor : dashWidget.tileColor
+
+                            function slice(a0, a1, col) {
+                                ctx.beginPath()
+                                ctx.moveTo(r, r)
+                                ctx.arc(r, r, r - 1, a0, a1, false)
+                                ctx.closePath()
+                                ctx.fillStyle = col
+                                ctx.fill()
+                            }
+
+                            slice(Math.PI, 2 * Math.PI, c1) // mitad superior
+                            slice(Math.PI / 2, Math.PI, c2) // abajo izquierda
+                            slice(0, Math.PI / 2, c3)       // abajo derecha
+
+                            ctx.strokeStyle = gap
+                            ctx.lineWidth = 1.6
+                            ctx.beginPath()
+                            ctx.moveTo(1, r)
+                            ctx.lineTo(width - 1, r)
+                            ctx.moveTo(r, r)
+                            ctx.lineTo(r, height - 1)
+                            ctx.stroke()
+                        }
+                    }
+
+                    MouseArea {
+                        id: paletteArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: dashWidget.togglePalettePopup()
+                    }
+
+                    // Menú deslizante / flotante con el selector de paletas de Matugen
+                    PopupWindow {
+                        id: palettePopup
+                        anchor.item: paletteBtn
+                        anchor.edges: Edges.Top
+                        anchor.gravity: Edges.Top
+                        anchor.margins.bottom: 8
+                        visible: dashWidget.palettePopupOpen
+                        implicitWidth: 290
+                        implicitHeight: 162
+                        color: "transparent"
+
+                        Item {
+                            anchors.fill: parent
+
+                            Rectangle {
+                                id: paletteSlidePanel
+                                width: parent.width
+                                height: parent.height
+                                y: dashWidget.palettePopupOpen ? 0 : 14
+                                opacity: dashWidget.palettePopupOpen ? 1.0 : 0.0
+                                radius: 28
+                                color: dashWidget.surfaceColor
+                                border.width: 1
+                                border.color: dashWidget.lineColor
+
+                                Behavior on y { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
+                                Behavior on opacity { NumberAnimation { duration: 160 } }
+
+                               MatugenPalette {
+                                    anchors.fill: parent
+                                    bgColor: dashWidget.surfaceColor
+                                    tileColor: dashWidget.tileColor
+                                    lineColor: dashWidget.lineColor
+                                    textColor: dashWidget.textColor
+                                    subTextColor: dashWidget.subTextColor
+                                    accentColor: dashWidget.accentColor
+                                    accentTextColor: dashWidget.accentTextColor
+                                    fontFamily: dashWidget.paletteFontFamily
+                                }
+                            }
+                        }
+                    }
+                }
 
                 // Módulo del nombre de usuario en sesión
                 Rectangle {
                     id: userBadge
-                    width: (parent.width - parent.spacing) * 0.56
+                    width: 135
                     height: parent.height
                     radius: 20
                     color: dashWidget.tileColor
@@ -1698,9 +1825,9 @@ Item {
 
                     Row {
                         anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        spacing: 8
+                        anchors.leftMargin: 20
+                        anchors.rightMargin: 20
+                        spacing: 10
 
                         Canvas {
                             id: userIconCanvas
@@ -1715,12 +1842,10 @@ Item {
                                 ctx.fillStyle = dashWidget.accentColor
                                 ctx.lineWidth = 1.9
 
-                                // Cabeza
                                 ctx.beginPath()
                                 ctx.arc(9, 6, 3.2, 0, Math.PI * 2, false)
                                 ctx.fill()
 
-                                // Hombros
                                 ctx.beginPath()
                                 ctx.arc(9, 16.5, 5.5, Math.PI, 0, false)
                                 ctx.stroke()
@@ -1729,14 +1854,14 @@ Item {
 
                         Column {
                             anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 26
+                            width: parent.width - 2
                             spacing: 1
 
                             Text {
                                 width: parent.width
                                 text: dashWidget.sessionUser
                                 color: dashWidget.textColor
-                                font.pixelSize: 13
+                                font.pixelSize: 12
                                 font.bold: true
                                 elide: Text.ElideRight
                             }
@@ -1755,7 +1880,7 @@ Item {
                 // Botón de Apagado / Energía que abre el PopupWindow
                 Rectangle {
                     id: powerBtn
-                    width: (parent.width - parent.spacing) * 0.44
+                    width: 105
                     height: parent.height
                     radius: 20
                     color: dashWidget.powerPopupOpen
@@ -1769,12 +1894,12 @@ Item {
 
                     Row {
                         anchors.centerIn: parent
-                        spacing: 7
+                        spacing: 6
 
                         Canvas {
                             id: powerIconCanvas
-                            width: 19
-                            height: 19
+                            width: 18
+                            height: 18
                             anchors.verticalCenter: parent.verticalCenter
                             antialiasing: true
                             onPaint: {
@@ -1784,11 +1909,11 @@ Item {
                                 ctx.lineWidth = 2.1
                                 ctx.lineCap = "round"
                                 ctx.beginPath()
-                                ctx.arc(9.5, 10.5, 5.8, Math.PI * 1.25, Math.PI * 1.75, true)
+                                ctx.arc(9, 10, 5.5, Math.PI * 1.25, Math.PI * 1.75, true)
                                 ctx.stroke()
                                 ctx.beginPath()
-                                ctx.moveTo(9.5, 2.8)
-                                ctx.lineTo(9.5, 9.5)
+                                ctx.moveTo(9, 2.5)
+                                ctx.lineTo(9, 9)
                                 ctx.stroke()
                             }
                         }
@@ -1810,7 +1935,6 @@ Item {
                         onClicked: dashWidget.togglePowerPopup()
                     }
 
-                    // Pop-up flotante anclado al botón de Apagado con confirmación Sí / No
                     PopupWindow {
                         id: powerPopup
                         anchor.item: powerBtn
@@ -1837,7 +1961,6 @@ Item {
                                 }
                             }
 
-                            // Vista 1: Selección de acción de energía
                             Column {
                                 visible: dashWidget.pendingPowerAction === ""
                                 anchors.fill: parent
@@ -1954,7 +2077,6 @@ Item {
                                 }
                             }
 
-                            // Vista 2: Confirmación "¿Quieres hacer la opción?" con Sí / No
                             Column {
                                 visible: dashWidget.pendingPowerAction !== ""
                                 anchors.fill: parent
@@ -2045,6 +2167,344 @@ Item {
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- Componente interno del selector de paletas Matugen (--source-color-index 0..3) ---
+    component MatugenPaletteSelector: Item {
+        id: palRoot
+        implicitWidth: 290
+        implicitHeight: palCol.implicitHeight + 25
+
+        property color bgColor: "#141414"
+        property color tileColor: "#1E221D"
+        property color lineColor: "#2E352D"
+        property color textColor: "#EAEFE8"
+        property color subTextColor: "#9BA698"
+        property color accentColor: "#B7DF9E"
+        property color accentTextColor: "#121810"
+        property string fontFamily: "Ndot 57"
+        property bool showLabels: true
+
+        property int selectedIndex: 1
+        property string colorMode: "dark"
+        property var palettes: [null, null, null, null]
+        property bool _dirty: false
+        property string _wallSig: ""
+
+        Component.onCompleted: refresh()
+
+        Process {
+            id: applyPalProc
+            property string cmd: ""
+            command: ["sh", "-c", cmd]
+        }
+
+        function applyPalette(idx, mode) {
+            selectedIndex = idx
+            colorMode = mode
+            applyPalProc.cmd =
+                "cfg=\"$HOME/.config/waypaper/config.ini\"; " +
+                "[ -f \"$cfg\" ] || exit 0; " +
+                "if grep -q -- '--source-color-index' \"$cfg\"; then " +
+                "  sed -i -E 's/(--source-color-index[[:space:]]+)[0-9]+/\\1" + idx + "/' \"$cfg\"; " +
+                "else " +
+                "  sed -i -E 's|^(post_command[[:space:]]*=.*)|\\1 --source-color-index " + idx + "|' \"$cfg\"; " +
+                "fi; " +
+                "if grep -q -- '--mode' \"$cfg\"; then " +
+                "  sed -i -E 's/(--mode[[:space:]]+)(dark|light)/\\1" + mode + "/' \"$cfg\"; " +
+                "fi; " +
+                "wp=$(sed -n 's/^wallpaper[[:space:]]*=[[:space:]]*//p' \"$cfg\" | head -n1); " +
+                "wp=\"${wp/#\\~/$HOME}\"; " +
+                "[ -n \"$wp\" ] && [ -f \"$wp\" ] && matugen image \"$wp\" --mode " + mode + " --source-color-index " + idx + " >/dev/null 2>&1 &"
+            applyPalProc.running = true
+        }
+
+        function setMode(mode) {
+            if (mode === colorMode) return
+            applyPalette(selectedIndex, mode)
+            refresh()
+        }
+
+        Process {
+            id: palFetchProc
+            property string runMode: "dark"
+            stdout: StdioCollector {
+                onStreamFinished: palRoot.parsePalettes(text, palFetchProc.runMode)
+            }
+            onExited: {
+                if (palRoot._dirty) {
+                    palRoot._dirty = false
+                    palRoot.refresh()
+                }
+            }
+        }
+
+        function listScript(mode) {
+            return "cfg=\"$HOME/.config/waypaper/config.ini\"; " +
+                "[ -f \"$cfg\" ] || exit 0; " +
+                "wp=$(sed -n 's/^wallpaper[[:space:]]*=[[:space:]]*//p' \"$cfg\" | head -n1); " +
+                "wp=\"${wp/#\\~/$HOME}\"; " +
+                "[ -n \"$wp\" ] && [ -f \"$wp\" ] || exit 0; " +
+                "for i in 0 1 2 3; do " +
+                "  matugen image \"$wp\" --dry-run --json hex --mode " + mode + " --source-color-index $i 2>/dev/null | tr -d '\\n'; " +
+                "  echo; " +
+                "done"
+        }
+
+        function refresh() {
+            if (palFetchProc.running) {
+                _dirty = true
+                return
+            }
+            palFetchProc.runMode = colorMode
+            palFetchProc.command = ["bash", "-c", listScript(colorMode)]
+            palFetchProc.running = true
+        }
+
+        Process {
+            id: palWatchProc
+            command: ["bash", "-c",
+                "cfg=\"$HOME/.config/waypaper/config.ini\"; " +
+                "[ -f \"$cfg\" ] || exit 0; " +
+                "wp=$(sed -n 's/^wallpaper[[:space:]]*=[[:space:]]*//p' \"$cfg\" | head -n1); " +
+                "wp=\"${wp/#\\~/$HOME}\"; " +
+                "[ -n \"$wp\" ] && [ -f \"$wp\" ] && stat -c '%n %Y' \"$wp\""
+            ]
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    const sig = text.trim()
+                    if (sig === "" || sig === palRoot._wallSig) return
+                    const first = palRoot._wallSig === ""
+                    palRoot._wallSig = sig
+                    if (!first) palRoot.refresh()
+                }
+            }
+        }
+
+        Timer {
+            interval: 250
+            running: true
+            repeat: true
+            onTriggered: if (!palWatchProc.running) palWatchProc.running = true
+        }
+
+        function pick(j, role, mode) {
+            const c = j.colors
+            if (!c) return null
+            const asHex = v => (typeof v === "string") ? v : ((v && (v.color || v.hex)) || null)
+
+            const v = c[role]
+            if (v !== undefined && v !== null) {
+                if (typeof v === "string") return v
+                if (v[mode] !== undefined) return asHex(v[mode])
+                if (v.default !== undefined) return asHex(v.default)
+                return null
+            }
+            const m = c[mode]
+            if (m && m[role] !== undefined) return asHex(m[role])
+            return null
+        }
+
+        function parsePalettes(text, mode) {
+            const lines = text.split("\n")
+            const out = []
+            for (let i = 0; i < 4; i++) {
+                let p = null
+                try {
+                    const j = JSON.parse(lines[i])
+                    const primary = pick(j, "primary", mode)
+                    if (primary) {
+                        p = {
+                            primary: primary,
+                            secondary: pick(j, "secondary", mode) || primary,
+                            tertiary: pick(j, "tertiary", mode) || primary,
+                            surface: pick(j, "surface_container_high", mode)
+                                  || pick(j, "surface_variant", mode)
+                                  || palRoot.tileColor,
+                            onPrimary: pick(j, "on_primary", mode) || palRoot.accentTextColor
+                        }
+                    }
+                } catch (e) {
+                    p = null
+                }
+                out.push(p)
+            }
+            palettes = out
+        }
+
+        Column {
+            id: palCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 12
+            spacing: 12
+
+            Row {
+                width: parent.width
+                spacing: (width - 4 * 56) / 3
+
+                Repeater {
+                    model: 4
+
+                    delegate: Item {
+                        id: sw
+                        required property int index
+                        readonly property var pal: palRoot.palettes[index]
+                        readonly property bool selected: palRoot.selectedIndex === index
+
+                        width: 56
+                        height: 56 + (palRoot.showLabels ? 20 : 0)
+
+                        Rectangle {
+                            id: tile
+                            width: 56
+                            height: 56
+                            radius: sw.selected ? width / 2 : 18
+                            color: sw.pal ? sw.pal.surface : palRoot.tileColor
+                            border.width: sw.selected ? 2 : 0
+                            border.color: sw.pal ? sw.pal.primary : palRoot.accentColor
+                            scale: mArea.pressed ? 0.93 : (mArea.containsMouse ? 1.06 : 1.0)
+
+                            Behavior on radius { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+                            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: 200 } }
+                            Behavior on border.color { ColorAnimation { duration: 200 } }
+
+                            Canvas {
+                                id: pie
+                                anchors.centerIn: parent
+                                width: 38
+                                height: 38
+                                antialiasing: true
+
+                                readonly property var pal: sw.pal
+                                onPalChanged: requestPaint()
+
+                                onPaint: {
+                                    const ctx = getContext("2d")
+                                    ctx.reset()
+                                    const r = width / 2
+                                    const c1 = pal ? pal.primary : "" + palRoot.subTextColor
+                                    const c2 = pal ? pal.secondary : "" + palRoot.lineColor
+                                    const c3 = pal ? pal.tertiary : "" + palRoot.lineColor
+                                    const gap = pal ? "" + pal.surface : "" + palRoot.tileColor
+
+                                    function slice(a0, a1, color) {
+                                        ctx.beginPath()
+                                        ctx.moveTo(r, r)
+                                        ctx.arc(r, r, r, a0, a1, false)
+                                        ctx.closePath()
+                                        ctx.fillStyle = color
+                                        ctx.fill()
+                                    }
+
+                                    slice(Math.PI, 2 * Math.PI, c1)
+                                    slice(Math.PI / 2, Math.PI, c2)
+                                    slice(0, Math.PI / 2, c3)
+
+                                    ctx.strokeStyle = gap
+                                    ctx.lineWidth = 2
+                                    ctx.beginPath()
+                                    ctx.moveTo(0, r)
+                                    ctx.lineTo(width, r)
+                                    ctx.moveTo(r, r)
+                                    ctx.lineTo(r, height)
+                                    ctx.stroke()
+                                }
+                            }
+
+                            Text {
+                                anchors.horizontalCenter: pie.horizontalCenter
+                                anchors.verticalCenter: pie.top
+                                anchors.verticalCenterOffset: pie.height * 0.26
+                                text: "✓"
+                                font.pixelSize: 14
+                                font.bold: true
+                                color: sw.pal ? sw.pal.onPrimary : palRoot.accentTextColor
+                                opacity: sw.selected ? 1 : 0
+                                scale: sw.selected ? 1 : 0.4
+                                Behavior on opacity { NumberAnimation { duration: 160 } }
+                                Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
+                            }
+
+                            MouseArea {
+                                id: mArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: palRoot.applyPalette(sw.index, palRoot.colorMode)
+                            }
+                        }
+
+                        Text {
+                            visible: palRoot.showLabels
+                            anchors.top: tile.bottom
+                            anchors.topMargin: 6
+                            anchors.horizontalCenter: tile.horizontalCenter
+                            text: "Color " + (sw.index + 1)
+                            font.family: palRoot.fontFamily
+                            font.pixelSize: 11
+                            color: sw.selected ? palRoot.textColor : palRoot.subTextColor
+                            Behavior on color { ColorAnimation { duration: 160 } }
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                id: modePill
+                width: parent.width
+                height: 38
+                radius: height / 2
+                color: palRoot.tileColor
+                border.width: 1
+                border.color: palRoot.lineColor
+
+                Rectangle {
+                    width: modePill.width / 2 - 4
+                    height: modePill.height - 8
+                    y: 4
+                    x: palRoot.colorMode === "dark" ? 4 : modePill.width / 2
+                    radius: height / 2
+                    color: palRoot.accentColor
+                    Behavior on x { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+                }
+
+                Row {
+                    anchors.fill: parent
+
+                    Repeater {
+                        model: [
+                            { mode: "dark", label: "OSCURO" },
+                            { mode: "light", label: "CLARO" }
+                        ]
+
+                        delegate: Item {
+                            required property var modelData
+                            width: modePill.width / 2
+                            height: modePill.height
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: modelData.label
+                                font.family: palRoot.fontFamily
+                                font.pixelSize: 12
+                                font.bold: true
+                                color: palRoot.colorMode === modelData.mode ? palRoot.accentTextColor : palRoot.subTextColor
+                                Behavior on color { ColorAnimation { duration: 160 } }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: palRoot.setMode(modelData.mode)
                             }
                         }
                     }

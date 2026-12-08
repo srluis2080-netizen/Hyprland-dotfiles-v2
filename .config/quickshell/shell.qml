@@ -218,27 +218,27 @@ ShellRoot {
         }
     }
 
-PanelWindow {
-        id: matugenPalette
-        anchors { top: true; right: true }
-        margins { top: 50; right: 10  }
-        implicitWidth: paletteSelector.implicitWidth
-        implicitHeight: paletteSelector.implicitHeight
-        color: "transparent"
-        exclusionMode: ExclusionMode.Ignore
-        aboveWindows: false
+//PanelWindow {
+      //  id: matugenPalette
+        //anchors { top: true; right: true }
+        //margins { top: 35; right: 15  }
+        //implicitWidth: paletteSelector.implicitWidth
+        //implicitHeight: paletteSelector.implicitHeight
+        //color: "transparent"
+        //exclusionMode: ExclusionMode.Ignore
+        //aboveWindows: false
 
-        MatugenPalette {
-            id: paletteSelector
-            anchors.centerIn: parent
-            bgColor: root.cSurface
-            tileColor: root.cTile
-            lineColor: root.cLine
-            textColor: root.cText
-            subTextColor: root.cGrey
-            accentColor: root.cAccent
-            accentTextColor: root.cOnAccent
-        }
-    }
+        //MatugenPalette {
+            //id: paletteSelector
+            //anchors.centerIn: parent
+            //bgColor: root.cSurface
+            //tileColor: root.cTile
+            //lineColor: root.cLine
+            //textColor: root.cText
+           //subTextColor: root.cGrey
+           //accentColor: root.cAccent
+            //accentTextColor: root.cOnAccent
+        //}
+    //}
 }     // <-- Cierra ShellRoot
 
