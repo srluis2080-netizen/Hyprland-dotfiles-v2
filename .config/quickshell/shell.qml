@@ -104,7 +104,7 @@ ShellRoot {
             anchors { bottom: true; right: true }
             margins { top: 50; right: 10 }
             implicitWidth: 340
-            implicitHeight: 720
+            implicitHeight: 710
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             aboveWindows: false
@@ -221,7 +221,7 @@ ShellRoot {
 PanelWindow {
         id: matugenPalette
         anchors { top: true; right: true }
-        margins { top: 100; right: 20  }
+        margins { top: 50; right: 10  }
         implicitWidth: paletteSelector.implicitWidth
         implicitHeight: paletteSelector.implicitHeight
         color: "transparent"

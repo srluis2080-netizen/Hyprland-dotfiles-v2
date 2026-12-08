@@ -100,7 +100,7 @@ window#waybar.hidden {
 #workspaces button.focused,
 #workspaces button.active {
     background-color: @accent_rojo;
-    color: @accent_blanco;
+    color: @accent_negro;
     padding: 0 16px;
 }
 

@@ -19,8 +19,16 @@ Item {
 
     // Estado del sistema, volumen, bluetooth, DND, recorder, night light, energía y MPRIS
     property int cpuPercent: 6
+    property int cpuTempC: 0
     property int ramPercent: 21
+    property real ramUsedGb: 0.0
     property int diskPercent: 35
+    property real diskUsedGb: 0.0
+
+    property real visualCpuPercent: cpuPercent
+    property real visualRamPercent: ramPercent
+    property real visualDiskPercent: diskPercent
+
     property int volumePercent: 50
     property real visualVolumePercent: volumePercent
     property bool muted: false
@@ -58,7 +66,7 @@ Item {
     }
 
     implicitWidth: 276
-    implicitHeight: 765 + btMenuExpandedHeight
+    implicitHeight: 793 + btMenuExpandedHeight
 
     readonly property bool isPlaying: mediaStatus === "Playing"
     readonly property real mediaProgress: (mediaLenSec > 0)
@@ -85,9 +93,13 @@ Item {
         }
     }
 
-    onCpuPercentChanged: ringsCanvas.requestPaint()
-    onRamPercentChanged: ringsCanvas.requestPaint()
-    onDiskPercentChanged: ringsCanvas.requestPaint()
+    onVisualCpuPercentChanged: ringsCanvas.requestPaint()
+    onVisualRamPercentChanged: ringsCanvas.requestPaint()
+    onVisualDiskPercentChanged: ringsCanvas.requestPaint()
+    onCpuTempCChanged: ringsCanvas.requestPaint()
+    onRamUsedGbChanged: ringsCanvas.requestPaint()
+    onDiskUsedGbChanged: ringsCanvas.requestPaint()
+
     onAccentColorChanged: {
         ringsCanvas.requestPaint()
         volumeCanvas.requestPaint()
@@ -117,6 +129,27 @@ Item {
     onRecordingActiveChanged: camIconCanvas.requestPaint()
     onMediaProgressChanged: mediaWaveCanvas.requestPaint()
     onMediaStatusChanged: mediaWaveCanvas.requestPaint()
+
+    Behavior on visualCpuPercent {
+        NumberAnimation {
+            duration: 260
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    Behavior on visualRamPercent {
+        NumberAnimation {
+            duration: 260
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    Behavior on visualDiskPercent {
+        NumberAnimation {
+            duration: 260
+            easing.type: Easing.OutCubic
+        }
+    }
 
     Behavior on visualVolumePercent {
         NumberAnimation {
@@ -166,14 +199,27 @@ Item {
         }
     }
 
-    // --- Lectura de CPU, RAM, Disco, Volumen, Bluetooth, SwayNC, Recorder, Night Light y Energía ---
+    // --- Lectura de CPU (+ temp), RAM (+ GB), Disco (+ GB), Volumen, Bluetooth, SwayNC, Recorder, Night Light y Energía ---
     Process {
         id: statsProc
         command: [
             "sh", "-c",
             "awk '/^cpu / {print $2+$3+$4+$5+$6+$7+$8, $5+$6}' /proc/stat; " +
-            "awk '/MemTotal:/ {t=$2} /MemAvailable:/ {a=$2} END {if(t>0) printf \"%.0f\\n\", ((t-a)/t)*100}' /proc/meminfo; " +
-            "df -P / | awk 'NR==2 {gsub(/%/,\"\",$5); print $5}'; " +
+            "awk '/MemTotal:/ {t=$2} /MemAvailable:/ {a=$2} END {if(t>0) {u=(t-a)/1048576; p=((t-a)/t)*100; printf \"%.1f %.0f\\n\", u, p}}' /proc/meminfo; " +
+            "df -PB1 / | awk 'NR==2 {used=$3/1073741824; gsub(/%/,\"\",$5); printf \"%.1f %s\\n\", used, $5}'; " +
+            "temp_c=''; " +
+            "for z in /sys/class/thermal/thermal_zone*/temp; do " +
+            "  [ -r \"$z\" ] || continue; " +
+            "  raw=$(cat \"$z\" 2>/dev/null); " +
+            "  if [ -n \"$raw\" ] && [ \"$raw\" -gt 0 ] 2>/dev/null; then " +
+            "    if [ \"$raw\" -gt 1000 ]; then temp_c=$((raw / 1000)); else temp_c=$raw; fi; " +
+            "    break; " +
+            "  fi; " +
+            "done; " +
+            "if [ -z \"$temp_c\" ] && command -v sensors >/dev/null 2>&1; then " +
+            "  temp_c=$(sensors 2>/dev/null | awk '/(Package id 0|Tctl|Tdie|CPU)/{gsub(/[+°C]/,\"\",$0); for(i=1;i<=NF;i++) if($i ~ /^[0-9]+(\\.[0-9]+)?$/){printf \"%.0f\\n\", $i; exit}}'); " +
+            "fi; " +
+            "echo \"CPU_TEMP:${temp_c:-0}\"; " +
             "if command -v wpctl >/dev/null 2>&1; then " +
             "  wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null; " +
             "elif command -v pactl >/dev/null 2>&1; then " +
@@ -217,6 +263,12 @@ Item {
             onRead: function(line) {
                 const txt = line.trim()
                 if (txt === "") return
+
+                if (txt.indexOf("CPU_TEMP:") === 0) {
+                    const tc = parseInt(txt.replace("CPU_TEMP:", "").trim(), 10)
+                    if (!isNaN(tc) && tc > 0 && tc < 130) dashWidget.cpuTempC = tc
+                    return
+                }
 
                 if (txt.indexOf("BT_PWR:") === 0) {
                     const parts = txt.split("|")
@@ -271,10 +323,16 @@ Item {
                         dashWidget.prevIdle = idle
                     }
                 } else if (lineIdx === 1) {
-                    const r = parseInt(txt, 10)
+                    const parts = txt.split(/\s+/)
+                    const gb = parseFloat(parts[0])
+                    const r = parseInt(parts[1], 10)
+                    if (!isNaN(gb) && gb >= 0) dashWidget.ramUsedGb = gb
                     if (!isNaN(r)) dashWidget.ramPercent = Math.max(0, Math.min(100, r))
                 } else if (lineIdx === 2) {
-                    const dk = parseInt(txt, 10)
+                    const parts = txt.split(/\s+/)
+                    const gb = parseFloat(parts[0])
+                    const dk = parseInt(parts[1], 10)
+                    if (!isNaN(gb) && gb >= 0) dashWidget.diskUsedGb = gb
                     if (!isNaN(dk)) dashWidget.diskPercent = Math.max(0, Math.min(100, dk))
                 } else {
                     if (txt.indexOf("Volume:") === 0) {
@@ -631,13 +689,22 @@ Item {
     }
 
     // --- Tarjeta contenedora principal ---
-    Rectangle {
+   Rectangle {
+        id: dashBg
         anchors.fill: parent
         radius: 28
         color: dashWidget.surfaceColor
-        border.width: 1
-        border.color: dashWidget.lineColor
+        border.width: dashHover.hovered ? 1.5 : 1
+        border.color: dashHover.hovered
+            ? Qt.rgba(dashWidget.accentColor.r, dashWidget.accentColor.g, dashWidget.accentColor.b, 0.55)
+            : dashWidget.lineColor
+
         Behavior on color { ColorAnimation { duration: 400 } }
+        Behavior on border.color { ColorAnimation { duration: 220 } }
+
+        HoverHandler {
+            id: dashHover
+        }
 
         Column {
             anchors.fill: parent
@@ -665,11 +732,11 @@ Item {
                 }
             }
 
-            // 2. Tres anillos: CPU, RAM, Disco
+            // 2. Tres anillos grandes: CPU (+°C), RAM (+GB), Disco (+GB)
             Rectangle {
                 width: parent.width
-                height: 104
-                radius: 20
+                height: 100
+                radius: 25
                 color: dashWidget.tileColor
                 border.width: 1
                 border.color: dashWidget.lineColor
@@ -682,8 +749,8 @@ Item {
                     onWidthChanged: requestPaint()
                     onHeightChanged: requestPaint()
 
-                    function drawRingItem(ctx, cx, cy, r, pct, title) {
-                        const thick = 6
+                    function drawRingItem(ctx, cx, cy, r, pct, title, subLine) {
+                        const thick = 6.5
                         const startAng = -Math.PI / 2
                         const frac = Math.max(0, Math.min(1, pct / 100))
 
@@ -709,8 +776,8 @@ Item {
                         ctx.fillText(title, cx, cy)
 
                         ctx.fillStyle = dashWidget.subTextColor
-                        ctx.font = "bold 11px sans-serif"
-                        ctx.fillText(pct + "%", cx, cy + r + 14)
+                        ctx.font = "bold 10px sans-serif"
+                        ctx.fillText(subLine, cx, cy + r + 15)
                     }
 
                     onPaint: {
@@ -719,12 +786,22 @@ Item {
                         if (width <= 0 || height <= 0) return
 
                         const colW = width / 3
-                        const cy = height * 0.42
-                        const r = 23
+                        const cy = height * 0.41
+                        const r = 29
 
-                        drawRingItem(ctx, colW * 0.5, cy, r, dashWidget.cpuPercent, "CPU")
-                        drawRingItem(ctx, colW * 1.5, cy, r, dashWidget.ramPercent, "RAM")
-                        drawRingItem(ctx, colW * 2.5, cy, r, dashWidget.diskPercent, "DSK")
+                        const cpuPctInt = Math.round(dashWidget.visualCpuPercent)
+                        const ramPctInt = Math.round(dashWidget.visualRamPercent)
+                        const dskPctInt = Math.round(dashWidget.visualDiskPercent)
+
+                        const cpuSub = dashWidget.cpuTempC > 0
+                            ? (cpuPctInt + "% · " + dashWidget.cpuTempC + "°C")
+                            : (cpuPctInt + "%")
+                        const ramSub = dashWidget.ramUsedGb.toFixed(1) + "G · " + ramPctInt + "%"
+                        const dskSub = dashWidget.diskUsedGb.toFixed(1) + "G · " + dskPctInt + "%"
+
+                        drawRingItem(ctx, colW * 0.5, cy, r, dashWidget.visualCpuPercent, "CPU", cpuSub)
+                        drawRingItem(ctx, colW * 1.5, cy, r, dashWidget.visualRamPercent, "RAM", ramSub)
+                        drawRingItem(ctx, colW * 2.5, cy, r, dashWidget.visualDiskPercent, "DSK", dskSub)
                     }
                 }
             }
