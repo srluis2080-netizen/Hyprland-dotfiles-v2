@@ -89,6 +89,40 @@ Item {
         return ""
     }
 
+    function appendCookieSubpath(ctx, cx, cy, lobes, rOuter, rInner, ctrlRatio) {
+        const n = Math.max(3, lobes)
+        const rCtrl = (rOuter + rInner) * ctrlRatio
+        const step = (Math.PI * 2) / n
+
+        for (let i = 0; i < n; i++) {
+            const a0 = i * step - Math.PI / 2
+            const aMid = a0 + step * 0.5
+            const a1 = (i + 1) * step - Math.PI / 2
+
+            const x0 = cx + Math.cos(a0) * rOuter
+            const y0 = cy + Math.sin(a0) * rOuter
+            const xMid = cx + Math.cos(aMid) * rInner
+            const yMid = cy + Math.sin(aMid) * rInner
+            const x1 = cx + Math.cos(a1) * rOuter
+            const y1 = cy + Math.sin(a1) * rOuter
+
+            if (i === 0) ctx.moveTo(x0, y0)
+            ctx.quadraticCurveTo(
+                cx + Math.cos(a0 + step * 0.25) * rCtrl,
+                cy + Math.sin(a0 + step * 0.25) * rCtrl,
+                xMid,
+                yMid
+            )
+            ctx.quadraticCurveTo(
+                cx + Math.cos(aMid + step * 0.25) * rCtrl,
+                cy + Math.sin(aMid + step * 0.25) * rCtrl,
+                x1,
+                y1
+            )
+        }
+        ctx.closePath()
+    }
+
     onPowerPopupOpenChanged: {
         if (!dashWidget.powerPopupOpen) {
             dashWidget.pendingPowerAction = ""
@@ -116,8 +150,23 @@ Item {
         volumeCanvas.requestPaint()
         mediaWaveCanvas.requestPaint()
         btIconCanvas.requestPaint()
+        btChevronCanvas.requestPaint()
+        nlIconCanvas.requestPaint()
+        ppIconCanvas.requestPaint()
+        albumArtCanvas.requestPaint()
+        playCookieCanvas.requestPaint()
+        seekStepCanvas.requestPaint()
         powerIconCanvas.requestPaint()
         userIconCanvas.requestPaint()
+        camIconCanvas.requestPaint()
+        paletteTriIcon.requestPaint()
+    }
+    onAccentTextColorChanged: {
+        btIconCanvas.requestPaint()
+        btChevronCanvas.requestPaint()
+        nlIconCanvas.requestPaint()
+        ppIconCanvas.requestPaint()
+        playCookieCanvas.requestPaint()
         camIconCanvas.requestPaint()
         paletteTriIcon.requestPaint()
     }
@@ -125,6 +174,7 @@ Item {
         ringsCanvas.requestPaint()
         volumeCanvas.requestPaint()
         mediaWaveCanvas.requestPaint()
+        albumArtCanvas.requestPaint()
         paletteTriIcon.requestPaint()
     }
     onTextColorChanged: {
@@ -132,18 +182,41 @@ Item {
         volumeCanvas.requestPaint()
         mediaWaveCanvas.requestPaint()
         btIconCanvas.requestPaint()
+        btChevronCanvas.requestPaint()
+        nlIconCanvas.requestPaint()
+        ppIconCanvas.requestPaint()
+        seekStepCanvas.requestPaint()
         powerIconCanvas.requestPaint()
         userIconCanvas.requestPaint()
         camIconCanvas.requestPaint()
         paletteTriIcon.requestPaint()
     }
-    onSubTextColorChanged: paletteTriIcon.requestPaint()
+    onSubTextColorChanged: {
+        paletteTriIcon.requestPaint()
+        albumArtCanvas.requestPaint()
+    }
     onVisualVolumePercentChanged: volumeCanvas.requestPaint()
     onMutedChanged: volumeCanvas.requestPaint()
-    onBtPoweredChanged: btIconCanvas.requestPaint()
+    onBtPoweredChanged: {
+        btIconCanvas.requestPaint()
+        btChevronCanvas.requestPaint()
+    }
+    onBtMenuOpenChanged: btChevronCanvas.requestPaint()
+    onNightLightActiveChanged: nlIconCanvas.requestPaint()
+    onPowerProfileChanged: ppIconCanvas.requestPaint()
     onRecordingActiveChanged: camIconCanvas.requestPaint()
     onMediaProgressChanged: mediaWaveCanvas.requestPaint()
-    onMediaStatusChanged: mediaWaveCanvas.requestPaint()
+    onMediaStatusChanged: {
+        mediaWaveCanvas.requestPaint()
+        playCookieCanvas.requestPaint()
+    }
+    onMediaArtUrlChanged: {
+        albumArtCanvas.artReady = false
+        if (dashWidget.mediaArtUrl !== "") {
+            albumArtCanvas.loadImage(dashWidget.mediaArtUrl)
+        }
+        albumArtCanvas.requestPaint()
+    }
 
     Behavior on visualCpuPercent {
         NumberAnimation {
@@ -434,8 +507,8 @@ Item {
                 const txt = line.trim()
                 if (txt.indexOf("ART:") === 0) {
                     let rawArt = txt.replace("ART:", "").trim()
-                    if (rawArt.indexOf("file://") === 0) {
-                        rawArt = rawArt.replace("file://", "")
+                    if (rawArt.indexOf("/") === 0) {
+                        rawArt = "file://" + rawArt
                     }
                     dashWidget.mediaArtUrl = rawArt
                 } else if (txt.indexOf("STATUS:") === 0) {
@@ -681,10 +754,19 @@ Item {
         userProc.running = true
         statsProc.running = true
         mprisProc.running = true
+        if (dashWidget.mediaArtUrl !== "") {
+            albumArtCanvas.loadImage(dashWidget.mediaArtUrl)
+        }
         ringsCanvas.requestPaint()
         volumeCanvas.requestPaint()
         mediaWaveCanvas.requestPaint()
         btIconCanvas.requestPaint()
+        btChevronCanvas.requestPaint()
+        nlIconCanvas.requestPaint()
+        ppIconCanvas.requestPaint()
+        albumArtCanvas.requestPaint()
+        playCookieCanvas.requestPaint()
+        seekStepCanvas.requestPaint()
         powerIconCanvas.requestPaint()
         userIconCanvas.requestPaint()
         camIconCanvas.requestPaint()
@@ -1081,12 +1163,33 @@ Item {
                         : "transparent"
                     Behavior on color { ColorAnimation { duration: 160 } }
 
-                    Text {
+                    Canvas {
+                        id: btChevronCanvas
+                        width: 14
+                        height: 14
                         anchors.centerIn: parent
-                        text: dashWidget.btMenuOpen ? "▴" : "▾"
-                        font.pixelSize: 13
-                        font.bold: true
-                        color: dashWidget.btPowered ? dashWidget.accentTextColor : dashWidget.textColor
+                        antialiasing: true
+                        onPaint: {
+                            const ctx = getContext("2d")
+                            ctx.reset()
+                            const cx = width / 2
+                            const cy = height / 2
+                            ctx.strokeStyle = dashWidget.btPowered ? dashWidget.accentTextColor : dashWidget.textColor
+                            ctx.lineWidth = 2
+                            ctx.lineCap = "round"
+                            ctx.lineJoin = "round"
+                            ctx.beginPath()
+                            if (dashWidget.btMenuOpen) {
+                                ctx.moveTo(cx - 4, cy + 2)
+                                ctx.lineTo(cx, cy - 2)
+                                ctx.lineTo(cx + 4, cy + 2)
+                            } else {
+                                ctx.moveTo(cx - 4, cy - 2)
+                                ctx.lineTo(cx, cy + 2)
+                                ctx.lineTo(cx + 4, cy - 2)
+                            }
+                            ctx.stroke()
+                        }
                     }
 
                     MouseArea {
@@ -1338,11 +1441,24 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             color: dashWidget.nightLightActive ? dashWidget.surfaceColor : dashWidget.lineColor
 
-                            Text {
+                            Canvas {
+                                id: nlIconCanvas
+                                width: 20
+                                height: 20
                                 anchors.centerIn: parent
-                                text: "☾"
-                                font.pixelSize: 18
-                                color: dashWidget.nightLightActive ? dashWidget.accentColor : dashWidget.textColor
+                                antialiasing: true
+                                onPaint: {
+                                    const ctx = getContext("2d")
+                                    ctx.reset()
+                                    const cx = width / 2
+                                    const cy = height / 2
+                                    ctx.fillStyle = dashWidget.nightLightActive ? dashWidget.accentColor : dashWidget.textColor
+                                    ctx.beginPath()
+                                    ctx.arc(cx, cy, 7.2, Math.PI * 0.25, Math.PI * 1.45, false)
+                                    ctx.arc(cx + 3.4, cy - 2.2, 5.8, Math.PI * 1.35, Math.PI * 0.35, true)
+                                    ctx.closePath()
+                                    ctx.fill()
+                                }
                             }
                         }
 
@@ -1393,15 +1509,60 @@ Item {
 
                     Column {
                         anchors.centerIn: parent
-                        spacing: 2
+                        spacing: 3
 
-                        Text {
+                        Canvas {
+                            id: ppIconCanvas
+                            width: 18
+                            height: 18
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: dashWidget.powerProfile === "power-saver"
-                                ? ""
-                                : (dashWidget.powerProfile === "performance" ? "" : "⚖")
-                            font.pixelSize: 15
-                            color: dashWidget.powerProfile === "performance" ? dashWidget.accentTextColor : dashWidget.accentColor
+                            antialiasing: true
+                            onPaint: {
+                                const ctx = getContext("2d")
+                                ctx.reset()
+                                const isPerf = dashWidget.powerProfile === "performance"
+                                const col = isPerf ? dashWidget.accentTextColor : dashWidget.accentColor
+                                ctx.strokeStyle = col
+                                ctx.fillStyle = col
+                                ctx.lineWidth = 1.8
+                                ctx.lineCap = "round"
+                                ctx.lineJoin = "round"
+
+                                if (dashWidget.powerProfile === "power-saver") {
+                                    ctx.beginPath()
+                                    ctx.moveTo(4, 14)
+                                    ctx.quadraticCurveTo(4, 4, 15, 4)
+                                    ctx.quadraticCurveTo(15, 13, 4, 14)
+                                    ctx.stroke()
+                                    ctx.beginPath()
+                                    ctx.moveTo(4, 14)
+                                    ctx.lineTo(12, 6.5)
+                                    ctx.stroke()
+                                } else if (isPerf) {
+                                    ctx.beginPath()
+                                    ctx.moveTo(10.5, 2)
+                                    ctx.lineTo(4.5, 10)
+                                    ctx.lineTo(9.2, 10)
+                                    ctx.lineTo(7.5, 16)
+                                    ctx.lineTo(13.5, 8)
+                                    ctx.lineTo(8.8, 8)
+                                    ctx.closePath()
+                                    ctx.fill()
+                                } else {
+                                    ctx.beginPath()
+                                    ctx.moveTo(9, 3)
+                                    ctx.lineTo(9, 15)
+                                    ctx.moveTo(4, 6)
+                                    ctx.lineTo(14, 6)
+                                    ctx.stroke()
+                                    ctx.beginPath()
+                                    ctx.arc(4.5, 9.5, 2.2, 0, Math.PI, false)
+                                    ctx.stroke()
+                                    ctx.beginPath()
+                                    ctx.arc(13.5, 9.5, 2.2, 0, Math.PI, false)
+                                    ctx.stroke()
+                                }
+                            }
                         }
 
                         Text {
@@ -1423,7 +1584,7 @@ Item {
                 }
             }
 
-            // 7. Reproductor MPRIS con carátula y barra ondulada interactiva
+            // 7. Reproductor MPRIS con carátula en galleta de 12 puntas giratoria y botón play en galleta de 12 puntas
             Rectangle {
                 id: mediaCard
                 width: parent.width
@@ -1434,6 +1595,7 @@ Item {
                 border.color: dashWidget.lineColor
 
                 property real wavePhase: 0
+                property real thumbSpinAngle: 0
 
                 Timer {
                     interval: 55
@@ -1441,6 +1603,7 @@ Item {
                     repeat: true
                     onTriggered: {
                         mediaCard.wavePhase += 0.18
+                        mediaCard.thumbSpinAngle = (mediaCard.thumbSpinAngle + 4.5) % 360
                         mediaWaveCanvas.requestPaint()
                     }
                 }
@@ -1454,40 +1617,87 @@ Item {
                         width: parent.width
                         spacing: 10
 
-                        Rectangle {
-                            id: artContainer
-                            width: 44
-                            height: 44
-                            radius: width / 2
-                            color: dashWidget.lineColor
-                            border.width: 1
-                            border.color: dashWidget.accentColor
-                            clip: true
+                        // Portada del álbum en galleta de 12 puntas con rotación
+                        Item {
+                            id: artCookieWrapper
+                            width: 48
+                            height: 48
                             anchors.verticalCenter: parent.verticalCenter
 
-                            Image {
-                                id: albumArtImg
+                            Canvas {
+                                id: albumArtCanvas
                                 anchors.fill: parent
-                                source: dashWidget.mediaArtUrl
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                cache: false
-                                smooth: true
-                                visible: status === Image.Ready
-                            }
+                                antialiasing: true
 
-                            Text {
-                                anchors.centerIn: parent
-                                text: "♪"
-                                color: dashWidget.accentColor
-                                font.pixelSize: 16
-                                font.bold: true
-                                visible: albumArtImg.status !== Image.Ready
+                                property bool artReady: false
+
+                                RotationAnimation on rotation {
+                                    running: dashWidget.isPlaying
+                                    loops: Animation.Infinite
+                                    from: 0
+                                    to: 360
+                                    duration: 9000
+                                    direction: RotationAnimation.Clockwise
+                                }
+
+                                onImageLoaded: function() {
+                                    artReady = true
+                                    requestPaint()
+                                }
+
+                                onPaint: {
+                                    const ctx = getContext("2d")
+                                    ctx.reset()
+                                    if (width <= 0 || height <= 0) return
+
+                                    const cx = width / 2
+                                    const cy = height / 2
+                                    const rOuter = Math.min(width, height) * 0.47
+                                    const rInner = rOuter * 0.80
+
+                                    ctx.save()
+                                    ctx.beginPath()
+                                    dashWidget.appendCookieSubpath(ctx, cx, cy, 12, rOuter, rInner, 0.52)
+                                    ctx.clip()
+
+                                    ctx.fillStyle = dashWidget.lineColor
+                                    ctx.fillRect(0, 0, width, height)
+
+                                    const artUrl = dashWidget.mediaArtUrl
+                                    const canDrawArt = artUrl !== ""
+                                        && !isImageError(artUrl)
+                                        && (isImageLoaded(artUrl) || artReady)
+
+                                    if (canDrawArt) {
+                                        ctx.drawImage(artUrl, 0, 0, width, height)
+                                    } else {
+                                        ctx.strokeStyle = dashWidget.accentColor
+                                        ctx.fillStyle = dashWidget.accentColor
+                                        ctx.lineWidth = 2
+                                        ctx.beginPath()
+                                        ctx.moveTo(cx - 2, cy + 5)
+                                        ctx.lineTo(cx - 2, cy - 6)
+                                        ctx.lineTo(cx + 5, cy - 4)
+                                        ctx.lineTo(cx + 5, cy + 3)
+                                        ctx.stroke()
+                                        ctx.beginPath()
+                                        ctx.arc(cx - 4.5, cy + 5, 2.8, 0, Math.PI * 2, false)
+                                        ctx.arc(cx + 2.5, cy + 3, 2.8, 0, Math.PI * 2, false)
+                                        ctx.fill()
+                                    }
+                                    ctx.restore()
+
+                                    ctx.beginPath()
+                                    dashWidget.appendCookieSubpath(ctx, cx, cy, 12, rOuter, rInner, 0.52)
+                                    ctx.strokeStyle = dashWidget.accentColor
+                                    ctx.lineWidth = 1.4
+                                    ctx.stroke()
+                                }
                             }
                         }
 
                         Column {
-                            width: parent.width - artContainer.width - 36 - 20
+                            width: parent.width - artCookieWrapper.width - playCookieWrapper.width - 20
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 2
 
@@ -1509,23 +1719,54 @@ Item {
                             }
                         }
 
-                        Rectangle {
-                            width: 36
-                            height: 36
-                            radius: 18
-                            color: dashWidget.accentColor
+                        // Botón Play/Pausa en galleta de 12 puntas con ícono Canvas
+                        Item {
+                            id: playCookieWrapper
+                            width: 42
+                            height: 42
                             anchors.verticalCenter: parent.verticalCenter
+                            scale: playCookieArea.pressed ? 0.92 : (playCookieArea.containsMouse ? 1.05 : 1.0)
+                            Behavior on scale { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
 
-                            Text {
-                                anchors.centerIn: parent
-                                text: dashWidget.isPlaying ? "❚❚" : "▶"
-                                color: dashWidget.accentTextColor
-                                font.pixelSize: 13
-                                font.bold: true
+                            Canvas {
+                                id: playCookieCanvas
+                                anchors.fill: parent
+                                antialiasing: true
+
+                                onPaint: {
+                                    const ctx = getContext("2d")
+                                    ctx.reset()
+                                    if (width <= 0 || height <= 0) return
+
+                                    const cx = width / 2
+                                    const cy = height / 2
+                                    const rOuter = Math.min(width, height) * 0.47
+                                    const rInner = rOuter * 0.78
+
+                                    ctx.beginPath()
+                                    dashWidget.appendCookieSubpath(ctx, cx, cy, 12, rOuter, rInner, 0.52)
+                                    ctx.fillStyle = dashWidget.accentColor
+                                    ctx.fill()
+
+                                    ctx.fillStyle = dashWidget.accentTextColor
+                                    if (dashWidget.isPlaying) {
+                                        ctx.fillRect(cx - 4.8, cy - 5, 3.2, 10)
+                                        ctx.fillRect(cx + 1.6, cy - 5, 3.2, 10)
+                                    } else {
+                                        ctx.beginPath()
+                                        ctx.moveTo(cx - 3.5, cy - 5.5)
+                                        ctx.lineTo(cx + 5.5, cy)
+                                        ctx.lineTo(cx - 3.5, cy + 5.5)
+                                        ctx.closePath()
+                                        ctx.fill()
+                                    }
+                                }
                             }
 
                             MouseArea {
+                                id: playCookieArea
                                 anchors.fill: parent
+                                hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: dashWidget.mediaAction("play-pause")
                             }
@@ -1537,8 +1778,8 @@ Item {
                         width: parent.width
                         height: 24
 
-                        readonly property real startX: 6
-                        readonly property real endX: width - 6
+                        readonly property real startX: 8
+                        readonly property real endX: width - 8
 
                         Canvas {
                             id: mediaWaveCanvas
@@ -1583,10 +1824,18 @@ Item {
                                     ctx.stroke()
                                 }
 
+                                const activeThumb = seekArea.containsMouse || seekArea.pressed
+                                const rOuter = activeThumb ? 8.2 : 6.6
+                                const rInner = rOuter * 0.72
+
+                                ctx.save()
+                                ctx.translate(curX, cy)
+                                ctx.rotate(mediaCard.thumbSpinAngle * Math.PI / 180)
                                 ctx.beginPath()
-                                ctx.arc(curX, cy, seekArea.containsMouse || seekArea.pressed ? 6.0 : 4.5, 0, Math.PI * 2, false)
+                                dashWidget.appendCookieSubpath(ctx, 0, 0, 8, rOuter, rInner, 0.52)
                                 ctx.fillStyle = dashWidget.textColor
                                 ctx.fill()
+                                ctx.restore()
                             }
                         }
 
@@ -1640,54 +1889,92 @@ Item {
                         }
                     }
 
-                    // Controles: -5s / +5s
-                    Row {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        spacing: 16
+                    // Controles: -5s / +5s con triángulos en Canvas por encima del hover
+                    Item {
+                        width: parent.width
+                        height: 22
 
-                        Rectangle {
-                            width: 46
-                            height: 22
-                            radius: 11
-                            color: rew5Area.containsMouse ? dashWidget.lineColor : "transparent"
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: 16
 
-                            Text {
-                                anchors.centerIn: parent
-                                text: " 5s ◄"
-                                color: dashWidget.textColor
-                                font.pixelSize: 13
-                                font.bold: true
+                            Rectangle {
+                                width: 46
+                                height: 22
+                                radius: 11
+                                color: rew5Area.containsMouse ? dashWidget.lineColor : "transparent"
+
+                                MouseArea {
+                                    id: rew5Area
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onContainsMouseChanged: seekStepCanvas.requestPaint()
+                                    onClicked: dashWidget.seekRelativeSeconds(-5)
+                                }
                             }
 
-                            MouseArea {
-                                id: rew5Area
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: dashWidget.seekRelativeSeconds(-5)
+                            Rectangle {
+                                width: 46
+                                height: 22
+                                radius: 11
+                                color: fwd5Area.containsMouse ? dashWidget.lineColor : "transparent"
+
+                                MouseArea {
+                                    id: fwd5Area
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onContainsMouseChanged: seekStepCanvas.requestPaint()
+                                    onClicked: dashWidget.seekRelativeSeconds(5)
+                                }
                             }
                         }
 
-                        Rectangle {
-                            width: 46
-                            height: 22
-                            radius: 11
-                            color: fwd5Area.containsMouse ? dashWidget.lineColor : "transparent"
+                        Canvas {
+                            id: seekStepCanvas
+                            anchors.fill: parent
+                            z: 2
+                            antialiasing: true
 
-                            Text {
-                                anchors.centerIn: parent
-                                text: "► 5s "
-                                color: dashWidget.textColor
-                                font.pixelSize: 13
-                                font.bold: true
-                            }
+                            onWidthChanged: requestPaint()
+                            onHeightChanged: requestPaint()
 
-                            MouseArea {
-                                id: fwd5Area
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: dashWidget.seekRelativeSeconds(5)
+                            onPaint: {
+                                const ctx = getContext("2d")
+                                ctx.reset()
+                                if (width <= 0 || height <= 0) return
+
+                                const cy = height / 2
+                                const cx = width / 2
+                                const leftX = cx - 34
+                                const rightX = cx + 34
+
+                                ctx.font = "bold 12px sans-serif"
+                                ctx.textBaseline = "middle"
+
+                                // 5s + triángulo izquierda
+                                ctx.fillStyle = rew5Area.containsMouse ? dashWidget.accentColor : dashWidget.textColor
+                                ctx.textAlign = "right"
+                                ctx.fillText("5s", leftX - 4, cy)
+                                ctx.beginPath()
+                                ctx.moveTo(leftX + 7, cy - 4)
+                                ctx.lineTo(leftX + 1, cy)
+                                ctx.lineTo(leftX + 7, cy + 4)
+                                ctx.closePath()
+                                ctx.fill()
+
+                                // Triángulo derecha + 5s
+                                ctx.fillStyle = fwd5Area.containsMouse ? dashWidget.accentColor : dashWidget.textColor
+                                ctx.beginPath()
+                                ctx.moveTo(rightX - 7, cy - 4)
+                                ctx.lineTo(rightX - 1, cy)
+                                ctx.lineTo(rightX - 7, cy + 4)
+                                ctx.closePath()
+                                ctx.fill()
+
+                                ctx.textAlign = "left"
+                                ctx.fillText("5s", rightX + 4, cy)
                             }
                         }
                     }
@@ -1745,9 +2032,9 @@ Item {
                                 ctx.fill()
                             }
 
-                            slice(Math.PI, 2 * Math.PI, c1) // mitad superior
-                            slice(Math.PI / 2, Math.PI, c2) // abajo izquierda
-                            slice(0, Math.PI / 2, c3)       // abajo derecha
+                            slice(Math.PI, 2 * Math.PI, c1)
+                            slice(Math.PI / 2, Math.PI, c2)
+                            slice(0, Math.PI / 2, c3)
 
                             ctx.strokeStyle = gap
                             ctx.lineWidth = 1.6
@@ -1768,7 +2055,6 @@ Item {
                         onClicked: dashWidget.togglePalettePopup()
                     }
 
-                    // Menú deslizante / flotante con el selector de paletas de Matugen
                     PopupWindow {
                         id: palettePopup
                         anchor.item: paletteBtn
@@ -1797,7 +2083,7 @@ Item {
                                 Behavior on y { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
                                 Behavior on opacity { NumberAnimation { duration: 160 } }
 
-                               MatugenPalette {
+                                MatugenPaletteSelector {
                                     anchors.fill: parent
                                     bgColor: dashWidget.surfaceColor
                                     tileColor: dashWidget.tileColor
@@ -2420,18 +2706,32 @@ Item {
                                 }
                             }
 
-                            Text {
+                            Canvas {
+                                id: palCheckCanvas
+                                width: 14
+                                height: 14
                                 anchors.horizontalCenter: pie.horizontalCenter
                                 anchors.verticalCenter: pie.top
                                 anchors.verticalCenterOffset: pie.height * 0.26
-                                text: "✓"
-                                font.pixelSize: 14
-                                font.bold: true
-                                color: sw.pal ? sw.pal.onPrimary : palRoot.accentTextColor
+                                antialiasing: true
                                 opacity: sw.selected ? 1 : 0
                                 scale: sw.selected ? 1 : 0.4
                                 Behavior on opacity { NumberAnimation { duration: 160 } }
                                 Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
+
+                                onPaint: {
+                                    const ctx = getContext("2d")
+                                    ctx.reset()
+                                    ctx.strokeStyle = sw.pal ? sw.pal.onPrimary : palRoot.accentTextColor
+                                    ctx.lineWidth = 2
+                                    ctx.lineCap = "round"
+                                    ctx.lineJoin = "round"
+                                    ctx.beginPath()
+                                    ctx.moveTo(2.5, 7.5)
+                                    ctx.lineTo(6, 11)
+                                    ctx.lineTo(11.8, 3.5)
+                                    ctx.stroke()
+                                }
                             }
 
                             MouseArea {

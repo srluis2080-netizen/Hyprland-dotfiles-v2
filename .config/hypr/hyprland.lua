@@ -101,15 +101,20 @@ hl.device({
 
 local mainMod = "SUPER" -- Sets "Windows" key as main modifier
 
-hl.bind("PRINT", hl.dsp.exec_cmd("hyprshot -m region -o ~/Imágenes/Screenshots"))
-hl.bind("CONTROL + Print", hl.dsp.exec_cmd("hyprshot -m output -o ~/Imágenes/Screenshots"))
-hl.bind("SUPER + SHIFT + Print", hl.dsp.exec_cmd("hyprshot -m region --clipboart-only"))
+
+hl.bind("PRINT", hl.dsp.exec_cmd("qs ipc call materialshot region"))
+hl.bind("CONTROL + Print", hl.dsp.exec_cmd("qs ipc call materialshot window"))
+hl.bind("SUPER + Print", hl.dsp.exec_cmd("qs ipc call materialshot output"))
+hl.bind("ALT + V",hl.dsp.exec_cmd("qs ipc call clip toggle"))
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("qs ipc call lockscreen lock"))
+
 hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))
+hl.bind(mainMod .. " + X", hl.dsp.exec_cmd("~/Scrips/scrcpy-wifi.sh"))
 hl.bind(mainMod .. " + Z", hl.dsp.exec_cmd("~/Scrips/scrcpy-usb.sh"))
 hl.bind(mainMod .. " + U", hl.dsp.exec_cmd("~/Scrips/check-updates.sh"))
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("waypaper"))
 hl.bind(mainMod .. " + C", hl.dsp.window.close())
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("hyprlock"))
+--hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("hyprlock"))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("thunar"))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd("fuzzel"))
@@ -117,11 +122,17 @@ hl.bind(mainMod .. " + D", hl.dsp.exec_cmd("kitty -- bash -i -c \"yazi\""))
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 --hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
+hl.bind("SUPER + Escape", hl.dsp.exec_cmd("qs ipc call power toggle"))
 
 hl.bind(mainMod .. " + left", hl.dsp.focus({ direction = "left" }))
 hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
 hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "up" }))
 hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "down" }))
+
+hl.bind("SUPER + SHIFT + left", hl.dsp.window.move({ direction = "left" }))
+hl.bind("SUPER + SHIFT + right", hl.dsp.window.move({ direction = "right" }))
+hl.bind("SUPER + SHIFT + up", hl.dsp.window.move({ direction = "up" }))
+hl.bind("SUPER + SHIFT + down", hl.dsp.window.move({ direction = "down" }))
 
 hl.bind(mainMod .. " + 1", hl.dsp.focus({ workspace = 1 }))
 hl.bind(mainMod .. " + 2", hl.dsp.focus({ workspace = 2 }))
@@ -231,8 +242,8 @@ local colors = require("hyprland-colors")
 
 hl.config({
     general = {
-        gaps_in = 3,
-        gaps_out = 8,
+        gaps_in = 2,
+        gaps_out = 5,
         float_gaps = 6,
         border_size = 3,
         -- https://wiki.hypr.land/Configuring/Variables/#variable-types for info about colors
@@ -252,7 +263,7 @@ hl.config({
         rounding_power = 3,
         -- Change transparency of focused and unfocused windows
         active_opacity = 1.00,
-        inactive_opacity = 0.80,
+        inactive_opacity = 0.90,
         shadow = {
             enabled = false,
             range = 4,
@@ -300,7 +311,7 @@ end
 
 --hl.exec_cmd("gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'")
 --hl.exec_cmd("gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark'")
-hl.exec_cmd("hyprctl setcursor Bibata-Original-classic")
+--hl.exec_cmd("hyprctl setcursor Bibata-Original-classic")
 
 
 hl.on("hyprland.start", function()
@@ -312,9 +323,11 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("quickshell")
     hl.exec_cmd("/usr/lib/kdeconnectd")
     hl.exec_cmd("kdeconnect-indicator")
+    hl.exec_cmd("wl-paste --type text --watch cliphist store")
+    hl.exec_cmd("wl-paste --type image --watch cliphist store")
+end)
 
     --hl.exec_cmd("/usr/lib/libexec/kdeconnectd")
     --hl.exec_cmd("kdeconnect-indicator")
     --hl.exec_cmd("~/.config/hypr/check_updates.sh")
-end)
 

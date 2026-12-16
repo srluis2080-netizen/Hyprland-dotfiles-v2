@@ -240,5 +240,66 @@ ShellRoot {
             //accentTextColor: root.cOnAccent
         //}
     //}
+
+    MaterialShot {
+        id: materialShotModule
+        surfaceColor: root.cSurface
+        tileColor: root.cTile
+        lineColor: root.cLine
+        textColor: root.cText
+        subTextColor: root.cGrey
+        accentColor: root.cAccent
+        accentTextColor: root.cOnAccent
+        fontFamily: "Roboto"
+    }
+
+  Clip {
+        id: clipModule
+        surfaceColor: root.cSurface
+        tileColor: root.cTile
+        lineColor: root.cLine
+        textColor: root.cText
+        subTextColor: root.cGrey
+        accentColor: root.cAccent
+        accentTextColor: root.cOnAccent
+        fontFamily: "Roboto"
+    }
+
+    PowerMenu {
+        id: powerMenu
+        surfaceColor: root.cSurface
+        tileColor: root.cTile
+        lineColor: root.cLine
+        textColor: root.cText
+        subTextColor: root.cGrey
+        accentColor: root.cAccent
+        accentTextColor: root.cOnAccent
+    }
+
+    LockPreview {
+        id: lockPreview
+        surfaceColor: root.cSurface
+        tileColor: root.cTile
+        lineColor: root.cLine
+        textColor: root.cText
+        subTextColor: root.cGrey
+        accentColor: root.cAccent
+        fontFamily: "Roboto"
+    }
+
+    LockScreen {
+        id: lockScreen
+        surfaceColor: root.cSurface
+        tileColor: root.cTile
+        lineColor: root.cLine
+        textColor: root.cText
+        subTextColor: root.cGrey
+        accentColor: root.cAccent
+        fontFamily: "Roboto"
+        pamConfig: "hyprlock"
+    }
+
+
+
 }     // <-- Cierra ShellRoot
 
