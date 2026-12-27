@@ -1,10 +1,15 @@
 # Hyprland Dotfiles v2
 
-|-Inspirado en Material You-|
+|-Material You / Material Expressive-|
 
-Una configuración de **Hyprland** ligera, limpia y transparente para **Arch Linux / CachyOS**, optimizada para bajo consumo de recursos (~1.5 GB de RAM en reposo).
+Configuración personal de **Hyprland** para **Arch Linux / CachyOS**, centrada en **Quickshell** (con `NotificationServer` nativo sin `swaync`), **Waybar** y sincronización dinámica de colores con **Matugen**[cite: 3, 6, 7, 8].
 
-Este repositorio ya viene organizado siguiendo la estructura real de `~/.config/` para que puedas instalarlo de forma automática con `install.sh` o simplemente explorar y copiar las carpetas que más te gusten.
+---
+
+## Novedades actuales
+- **Notificaciones y control en Quickshell (`NotificationCenter.qml`):** control exclusivo de `org.freedesktop.Notifications` (sin `swaync`), popups flotantes con badges en galleta y barra de vida de 5 s, toggle de *Do not Disturb*, volumen asimétrico y reproductor MPRIS con onda dinámica[cite: 3, 7, 8].
+- **Sincronización con Matugen:** lectura de `theme.conf` (`FileView` + `parseThemeConf`) para alinear paneles, bordes y acentos, más estado JSON en `$XDG_RUNTIME_DIR/qs-notif-state.json` para Waybar[cite: 3, 8].
+- **Estética Expressive:** widgets, dashboard y cajón lateral unificados bajo una misma identidad visual[cite: 3, 6, 7].
 
 ---
 
@@ -13,23 +18,17 @@ Este repositorio ya viene organizado siguiendo la estructura real de `~/.config/
 ### Widgets de Quickshell - Panel - Reloj - Clima
 <img width="896" height="1200" alt="Collage-widgets" src="./Screenshots/Collage-widgets.png" />
 
-
 ### Barra de estado
 <img width="896" height="1200" alt="Waybar" src="./Screenshots/Waybar.png" />
 
-
-
-### Centro de notificaciones (SwayNC)
-<img width="419" height="735" alt="Swaync" src="./Screenshots/Swaync.png" />
-
+### Centro de control y notificaciones (Quickshell)
+<img width="419" height="735" alt="NotificationCenter" src="./Screenshots/NotificationCenter.png" />
 
 ### Launcher de apps (Fuzzel)
 <img width="1600" height="900" alt="Fuzzel" src="./Screenshots/Fuzzel.png" />
 
-
 ### Pantalla de bloqueo (Hyprlock)
 <img width="1600" height="900" alt="Lockscreen" src="./Screenshots/Loockscreen.png" />
-
 
 ---
 
@@ -37,10 +36,10 @@ Este repositorio ya viene organizado siguiendo la estructura real de `~/.config/
 
 | Aplicación | Función | Ruta en el repositorio |
 | :--- | :--- | :--- |
-| **Hyprland** | Compositor / Gestor de ventanas Wayland | `.config/hypr/` |
+| **Hyprland** | Compositor Wayland | `.config/hypr/` |
+| **Quickshell** | Centro de control, popups, MPRIS y widgets | `.config/quickshell/` |
 | **Waybar** | Barra de estado principal | `.config/waybar/` |
-| **Fuzzel** | Lanzador de aplicaciones y temas | `.config/fuzzel/` |
-| **SwayNC** | Centro de notificaciones | `.config/swaync/` |
+| **Fuzzel** | Lanzador de aplicaciones | `.config/fuzzel/` |
 | **Kitty** | Emulador de terminal | `.config/kitty/` |
 | **Fish** | Shell interactiva | `.config/fish/` |
 | **Fastfetch** | Información del sistema en terminal | `.config/fastfetch/` |
@@ -48,8 +47,6 @@ Este repositorio ya viene organizado siguiendo la estructura real de `~/.config/
 | **Cava** | Visualizador de audio en terminal | `.config/cava/` |
 | **Thunar & Yazi** | Gestores de archivos (gráfico y terminal) | `.config/Thunar/`, `.config/yazi/` |
 | **GTK & Fuentes** | Temas GTK 3/4 y tipografías | `.config/gtk-3.0/`, `.config/gtk-4.0/`, `.config/fonts/` |
-| **EWW** | Widgets personalizados | `.config/eww/` |
-| **QUICKSHELL** | Widgets personalizados | `.config/quickshell/` |
 
 ---
 
@@ -69,34 +66,14 @@ Hyprland-dotfiles-v2/
 │   ├── gtk-4.0/
 │   ├── hypr/
 │   ├── kitty/
-│   ├── swaync/
-│   ├── eww/
 │   ├── quickshell/
-│   ├── uwsm/
 │   ├── waybar/
 │   └── yazi/
 ├── scripts/          # Scripts personales (se instalan en ~/.local/bin)
 └── install.sh        # Script de instalación automática y respaldo
-```
 
----
 
 ## Instalación
 
-### Opción 1: Instalación automática (Recomendada)
-El script `install.sh` instala los paquetes necesarios mediante `pacman`, crea una copia de seguridad automática de tu `~/.config` actual y copia los dotfiles y scripts en su lugar:
-
-```bash
-git clone https://github.com/srluis2080-netizen/Hyprland-dotfiles-v2
-cd Hyprland-dotfiles-v2
-chmod +x install.sh
-./install.sh
-```
-
-### Opción 2: Instalación manual
-Si solo quieres copiar alguna configuración en específico:
-
-```bash
-git clone https://github.com/srluis2080-netizen/Hyprland-dotfiles-v2
+	git clone [https://github.com/srluis2080-netizen/Hyprland-dotfiles-v2](https://github.com/srluis2080-netizen/Hyprland-dotfiles-v2)
 cp -r Hyprland-dotfiles-v2/.config/* ~/.config/
-```
