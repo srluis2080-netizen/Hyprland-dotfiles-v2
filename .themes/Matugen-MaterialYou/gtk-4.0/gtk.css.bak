@@ -1,0 +1,156 @@
+window,
+.background {
+  background-color: @window_bg_color;
+  color: @window_fg_color;
+}
+
+menubar,
+.menubar {
+  background-color: @headerbar_bg_color;
+  color: @headerbar_fg_color;
+  padding: 4px 6px;
+  border-bottom: 1px solid @borders;
+}
+
+menubar > menuitem,
+.menubar > menuitem {
+  background-color: @card_bg_color;
+  color: @window_fg_color;
+  border: 1px solid @borders;
+  border-radius: 999px;
+  padding: 3px 11px;
+  margin: 0 3px;
+}
+
+menubar > menuitem:hover,
+.menubar > menuitem:hover {
+  background-color: @accent_bg_color;
+  color: @accent_fg_color;
+  border-color: @accent_color;
+}
+
+menu menuitem,
+.menu menuitem {
+  border-radius: 8px;
+  padding: 5px 10px;
+  margin: 2px 4px;
+}
+
+button {
+  background-color: @card_bg_color;
+  color: @window_fg_color;
+  border: 1px solid @borders;
+  border-radius: 999px;
+  padding: 5px 12px;
+}
+
+button:checked,
+button:active {
+  background-color: @accent_bg_color;
+  color: @accent_fg_color;
+  border-color: @accent_color;
+}@import url("colors.css");
+
+
+/* Selección de archivos, carpetas y listas en Thunar */
+.view:selected,
+.view:selected:focus,
+iconview:selected,
+iconview:selected:focus,
+treeview.view:selected,
+treeview.view:selected:focus,
+row:selected,
+row:selected:focus {
+  background-color: @accent_bg_color;
+  color: @accent_fg_color;
+  border-radius: 12px;
+}
+
+/* Selección cuando la ventana pierde el foco */
+.view:selected:backdrop,
+iconview:selected:backdrop,
+treeview.view:selected:backdrop,
+row:selected:backdrop {
+  background-color: alpha(@accent_bg_color, 0.45);
+  color: @window_fg_color;
+  border-radius: 12px;
+}
+
+/* Resaltado suave al pasar el cursor (hover) */
+iconview:hover,
+treeview.view:hover,
+row:hover {
+  background-color: alpha(@accent_bg_color, 0.2);
+  border-radius: 12px;
+}
+
+/* Borde de selección múltiple al arrastrar el ratón */
+rubberband,
+.rubberband {
+  background-color: alpha(@accent_bg_color, 0.25);
+  border: 1px solid @accent_color;
+  border-radius: 6px;
+}
+
+/* Cuadro Material You en cuadrícula de iconos (Thunar) */
+iconview:selected,
+iconview:selected:focus {
+  background-color: alpha(@accent_bg_color, 0.28);
+  color: @window_fg_color;
+  border: 1.5px solid @accent_color;
+  border-radius: 14px;
+  padding: 6px;
+}
+
+iconview:hover {
+  background-color: alpha(@accent_bg_color, 0.12);
+  border-radius: 14px;
+  padding: 6px;
+}
+
+/* Cuadro en listas y barra lateral */
+treeview.view:selected,
+treeview.view:selected:focus,
+row:selected,
+row:selected:focus {
+  background-color: @accent_bg_color;
+  color: @accent_fg_color;
+  border-radius: 12px;
+}
+
+/* Selección con ratón (arrastrar cuadro) */
+rubberband,
+.rubberband {
+  background-color: alpha(@accent_bg_color, 0.22);
+  border: 1.5px solid @accent_color;
+  border-radius: 8px;
+}
+
+/* Cuadro Material You en cada celda de Thunar */
+iconview cell:selected,
+iconview cell:selected:focus {
+  background-color: alpha(@accent_bg_color, 0.35);
+  color: @window_fg_color;
+  border: 1.5px solid @accent_color;
+  border-radius: 14px;
+}
+
+iconview cell:selected label,
+iconview cell:selected:focus label {
+  background-color: @accent_bg_color;
+  color: @accent_fg_color;
+  border-radius: 8px;
+  padding: 2px 6px;
+}
+
+iconview cell:hover {
+  background-color: alpha(@accent_bg_color, 0.14);
+  border-radius: 14px;
+}
+
+iconview cell:selected:backdrop {
+  background-color: alpha(@accent_bg_color, 0.18);
+  color: @window_fg_color;
+  border: 1px solid alpha(@accent_color, 0.5);
+  border-radius: 14px;
+}

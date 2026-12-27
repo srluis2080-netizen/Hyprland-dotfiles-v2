@@ -1,47 +1,45 @@
+@import url("colors.css");
+
+/* Alias base para apps GTK 4 / libadwaita */
+@define-color theme_bg_color @window_bg_color;
+@define-color theme_fg_color @window_fg_color;
+@define-color theme_base_color @view_bg_color;
+@define-color theme_text_color @view_fg_color;
+@define-color theme_selected_bg_color @accent_bg_color;
+@define-color theme_selected_fg_color @accent_fg_color;
+
 window,
 .background {
   background-color: @window_bg_color;
   color: @window_fg_color;
 }
 
-menubar,
-.menubar {
+headerbar,
+.titlebar {
   background-color: @headerbar_bg_color;
   color: @headerbar_fg_color;
-  padding: 4px 6px;
   border-bottom: 1px solid @borders;
 }
 
-menubar > menuitem,
-.menubar > menuitem {
-  background-color: @card_bg_color;
-  color: @window_fg_color;
+popover > contents,
+popover.background > contents {
+  background-color: @popover_bg_color;
+  color: @popover_fg_color;
   border: 1px solid @borders;
-  border-radius: 999px;
-  padding: 3px 11px;
-  margin: 0 3px;
-}
-
-menubar > menuitem:hover,
-.menubar > menuitem:hover {
-  background-color: @accent_bg_color;
-  color: @accent_fg_color;
-  border-color: @accent_color;
-}
-
-menu menuitem,
-.menu menuitem {
-  border-radius: 8px;
-  padding: 5px 10px;
-  margin: 2px 4px;
+  border-radius: 16px;
 }
 
 button {
   background-color: @card_bg_color;
   color: @window_fg_color;
-  border: 1px solid @borders;
+  border: 1px solid alpha(@borders, 0.8);
   border-radius: 999px;
-  padding: 5px 12px;
+  padding: 6px 14px;
+}
+
+button:hover {
+  background-color: alpha(@accent_bg_color, 0.16);
+  border-color: alpha(@accent_color, 0.65);
 }
 
 button:checked,
@@ -49,4 +47,23 @@ button:active {
   background-color: @accent_bg_color;
   color: @accent_fg_color;
   border-color: @accent_color;
-}@import url("colors.css");
+}
+
+row:selected,
+listview > row:selected,
+gridview > child:selected {
+  background-color: alpha(@accent_bg_color, 0.25);
+  color: @window_fg_color;
+  border-radius: 12px;
+}
+
+rubberband {
+  background-color: alpha(@accent_bg_color, 0.2);
+  border: 1px solid @accent_color;
+  border-radius: 8px;
+}
+
+button.material-icon {
+  font-family: "Material Symbols Rounded", "Material Symbols Outlined", sans-serif;
+  font-size: 20px;
+}
