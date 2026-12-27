@@ -299,6 +299,28 @@ ShellRoot {
         pamConfig: "hyprlock"
     }
 
+NotificationCenter {
+    id: notificationCenter
+    surfaceColor: root.cSurface
+    tileColor: root.cTile
+    lineColor: root.cLine
+    textColor: root.cText
+    subTextColor: root.cGrey
+    accentColor: root.cAccent
+}
+
+//TopBar {
+//    id: topBar
+//    notifCenter: notificationCenter
+//    powerMenu: powerMenu
+//    surfaceColor: root.cSurface
+//    tileColor: root.cTile
+//    lineColor: root.cLine
+//    textColor: root.cText
+//    subTextColor: root.cGrey
+//    accentColor: root.cAccent
+//}
+
 
 
 }     // <-- Cierra ShellRoot

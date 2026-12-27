@@ -24,7 +24,6 @@ Scope {
     property real ambientShapeOpacity: 0.16
     property string pamConfig: "hyprlock"
 
-    readonly property color darkBase: "#0B0B0B"
     readonly property color safeSurface: (surfaceColor && surfaceColor.toString() !== "") ? surfaceColor : "#0B0B0B"
     readonly property color safeTile: (tileColor && tileColor.toString() !== "") ? tileColor : "#141414"
     readonly property color safeLine: (lineColor && lineColor.toString() !== "") ? lineColor : "#262626"
@@ -83,20 +82,26 @@ Scope {
     function repaintLockVisuals() {
         btLockCanvas.requestPaint();
         nlLockCanvas.requestPaint();
+        powerLockCanvas.requestPaint();
         lockCookieMaskCanvas.requestPaint();
         lockPlayCookieCanvas.requestPaint();
         mediaLockWaveCanvas.requestPaint();
         seekLockStepCanvas.requestPaint();
+        lockRingCanvas.requestPaint();
+        lockCookieCanvas.requestPaint();
     }
 
     onBtPoweredChanged: btLockCanvas.requestPaint()
     onNightLightActiveChanged: nlLockCanvas.requestPaint()
+    onPowerConfirmOpenChanged: powerLockCanvas.requestPaint()
     onMediaStatusChanged: {
         mediaLockWaveCanvas.requestPaint();
         lockPlayCookieCanvas.requestPaint();
     }
     onMediaProgressChanged: mediaLockWaveCanvas.requestPaint()
     onMediaArtUrlChanged: lockCookieMaskCanvas.requestPaint()
+    onSafeSurfaceChanged: repaintLockVisuals()
+    onSafeTileChanged: repaintLockVisuals()
     onSafeAccentChanged: repaintLockVisuals()
     onSafeAccentTextChanged: repaintLockVisuals()
     onSafeTextChanged: repaintLockVisuals()
@@ -599,7 +604,7 @@ Scope {
 
         WlSessionLockSurface {
             id: lockSurface
-            color: root.darkBase
+            color: root.safeSurface
 
             function focusInput() {
                 stage.forceActiveFocus();
@@ -615,8 +620,6 @@ Scope {
             }
 
             Component.onCompleted: {
-                lockRingCanvas.requestPaint();
-                lockCookieCanvas.requestPaint();
                 root.repaintLockVisuals();
                 if (sessionLock.locked) {
                     Qt.callLater(() => {
@@ -635,8 +638,6 @@ Scope {
                         Qt.callLater(() => {
                             lockSurface.playEnterAnimation();
                             lockSurface.focusInput();
-                            lockRingCanvas.requestPaint();
-                            lockCookieCanvas.requestPaint();
                             root.repaintLockVisuals();
                             root.refreshLockControls();
                         });
@@ -723,11 +724,11 @@ Scope {
                 opacity: 1.0
                 scale: 1.0
 
-                // Base negra sólida de fondo para garantizar contraste
+                // Fondo adaptable al tema activo (claro u oscuro)
                 Rectangle {
                     anchors.fill: parent
                     z: -2
-                    color: root.darkBase
+                    color: root.safeSurface
                 }
 
                 Item {
@@ -980,7 +981,7 @@ Scope {
                         width: 420
                         height: 60
                         radius: 30
-                        color: root.darkBase
+                        color: root.safeTile
                         border.width: 1.5
                         border.color: root.isError ? root.safeAccent : root.safeLine
 
@@ -1044,7 +1045,7 @@ Scope {
                                 )
                                 height: 38
                                 radius: 19
-                                color: root.darkBase
+                                color: root.safeTile
                                 clip: true
 
                                 Text {
@@ -1157,7 +1158,7 @@ Scope {
                     width: Math.min(420, Math.max(280, stage.width * 0.34))
                     height: 118
                     radius: 24
-                    color: root.darkBase
+                    color: root.safeTile
                     border.width: 1
                     border.color: root.safeLine
 
@@ -1202,7 +1203,7 @@ Scope {
 
                                 Rectangle {
                                     anchors.fill: parent
-                                    color: root.safeTile
+                                    color: root.safeSurface
                                 }
 
                                 Image {
@@ -1241,7 +1242,7 @@ Scope {
                                         const rOuter = Math.min(width, height) * 0.47;
                                         const rInner = rOuter * 0.80;
 
-                                        ctx.fillStyle = root.darkBase.toString();
+                                        ctx.fillStyle = root.safeTile.toString();
                                         ctx.fillRect(0, 0, width, height);
 
                                         ctx.save();
@@ -1475,7 +1476,7 @@ Scope {
                                     width: 46
                                     height: 22
                                     radius: 11
-                                    color: lockRew5Area.containsMouse ? root.safeTile : "transparent"
+                                    color: lockRew5Area.containsMouse ? root.safeSurface : "transparent"
 
                                     MouseArea {
                                         id: lockRew5Area
@@ -1494,7 +1495,7 @@ Scope {
                                     width: 46
                                     height: 22
                                     radius: 11
-                                    color: lockFwd5Area.containsMouse ? root.safeTile : "transparent"
+                                    color: lockFwd5Area.containsMouse ? root.safeSurface : "transparent"
 
                                     MouseArea {
                                         id: lockFwd5Area
@@ -1574,7 +1575,7 @@ Scope {
                         width: 240
                         height: 40
                         radius: 16
-                        color: root.darkBase
+                        color: root.safeTile
                         border.width: 1
                         border.color: root.safeAccent
 
@@ -1600,7 +1601,7 @@ Scope {
                                 height: 26
                                 radius: 10
                                 anchors.verticalCenter: parent.verticalCenter
-                                color: confirmPowerYesArea.containsMouse ? root.safeAccent : root.darkBase
+                                color: confirmPowerYesArea.containsMouse ? root.safeAccent : root.safeSurface
                                 border.width: 1
                                 border.color: root.safeAccent
 
@@ -1627,7 +1628,7 @@ Scope {
                                 height: 26
                                 radius: 10
                                 anchors.verticalCenter: parent.verticalCenter
-                                color: confirmPowerNoArea.containsMouse ? root.safeTile : root.darkBase
+                                color: confirmPowerNoArea.containsMouse ? root.safeLine : root.safeSurface
 
                                 Text {
                                     anchors.centerIn: parent
@@ -1661,7 +1662,7 @@ Scope {
                         radius: 20
                         color: root.btPowered
                             ? root.safeAccent
-                            : (btLockArea.containsMouse ? root.safeTile : root.darkBase)
+                            : (btLockArea.containsMouse ? root.safeLine : root.safeTile)
                         border.width: 1
                         border.color: root.btPowered ? root.safeAccent : root.safeLine
                         scale: btLockArea.pressed ? 0.97 : 1.0
@@ -1740,7 +1741,7 @@ Scope {
                             radius: 20
                             color: root.dndActive
                                 ? root.safeAccent
-                                : (dndLockArea.containsMouse ? root.safeTile : root.darkBase)
+                                : (dndLockArea.containsMouse ? root.safeLine : root.safeTile)
                             border.width: 1
                             border.color: root.dndActive ? root.safeAccent : root.safeLine
                             scale: dndLockArea.pressed ? 0.94 : 1.0
@@ -1774,7 +1775,7 @@ Scope {
                             radius: 20
                             color: root.nightLightActive
                                 ? root.safeAccent
-                                : (nlLockArea.containsMouse ? root.safeTile : root.darkBase)
+                                : (nlLockArea.containsMouse ? root.safeLine : root.safeTile)
                             border.width: 1
                             border.color: root.nightLightActive ? root.safeAccent : root.safeLine
                             scale: nlLockArea.pressed ? 0.94 : 1.0
@@ -1822,7 +1823,7 @@ Scope {
                             radius: 20
                             color: root.powerConfirmOpen
                                 ? root.safeAccent
-                                : (powerLockArea.containsMouse ? root.safeTile : root.darkBase)
+                                : (powerLockArea.containsMouse ? root.safeLine : root.safeTile)
                             border.width: 1
                             border.color: root.powerConfirmOpen ? root.safeAccent : root.safeLine
                             scale: powerLockArea.pressed ? 0.94 : 1.0
@@ -1830,10 +1831,12 @@ Scope {
                             Behavior on scale { NumberAnimation { duration: 90 } }
 
                             Canvas {
+                                id: powerLockCanvas
                                 width: 20
                                 height: 20
                                 anchors.centerIn: parent
                                 antialiasing: true
+                                Component.onCompleted: requestPaint()
 
                                 onPaint: {
                                     const ctx = getContext("2d");

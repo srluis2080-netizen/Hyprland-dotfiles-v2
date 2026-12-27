@@ -113,7 +113,7 @@ window#waybar.hidden {
 /* Temperatura critica */
 #temperature.critical {
     background-color: @accent_rojo;
-    color: @accent_blanco;
+    color: @accent_negro;
 }
 
 /* Audio silenciado */

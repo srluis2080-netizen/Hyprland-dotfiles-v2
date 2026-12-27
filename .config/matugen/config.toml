@@ -55,3 +55,8 @@ output_path = "~/.config/gtk-4.0/colors.css"
 [templates.quickshell_test]
 input_path  = '~/.config/matugen/templates/quickshell-colors.json'
 output_path = '~/.config/quickshell/test/colors.json'
+
+[templates.sddm]
+input_path = '/home/srluis2080/.config/matugen/templates/sddm-theme.conf'
+output_path = '/home/srluis2080/.config/sddm/theme.conf'
+post_hook = 'sudo -n install -m 644 /home/srluis2080/.config/sddm/theme.conf /usr/share/sddm/themes/material-you/theme.conf'

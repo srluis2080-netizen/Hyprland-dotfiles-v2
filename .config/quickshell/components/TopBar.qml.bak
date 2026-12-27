@@ -1,0 +1,433 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+
+Scope {
+    id: barRoot
+
+    required property var notifCenter
+    required property var powerMenu
+
+    property color surfaceColor: "#171216"
+    property color tileColor: "#231e23"
+    property color lineColor: "#2e282d"
+    property color textColor: "#ebdfe6"
+    property color subTextColor: "#d0c3cc"
+    property color accentColor: "#ecb5ec"
+    property color accentTextColor: "#110d11"
+    property string fontFamily: "JetBrainsMono Nerd Font"
+
+    property string clockText: ""
+    property string userName: Quickshell.env("USER") || "srluis2080"
+    property string uptimeShort: "0d 0h 0m"
+    property string audioText: "󰕾 --%"
+    property bool audioMuted: false
+    property string cpuText: "--%"
+    property string memText: "--%"
+    property string tempText: "--°C"
+    property string kdeText: ""
+    property int activeWs: 1
+
+    // Cada elemento: { id: 1, windows: 2 }
+    property var workspacesModel: [ { id: 1, windows: 0 } ]
+
+    function tempIcon(deg: int): string {
+        if (deg >= 80) return "";
+        if (deg >= 65) return "";
+        if (deg >= 50) return "";
+        if (deg >= 35) return "";
+        return "";
+    }
+
+    function mergeWorkspaces(rawList, activeId: int): var {
+        const map = {};
+        if (Array.isArray(rawList)) {
+            for (let i = 0; i < rawList.length; i++) {
+                const ws = rawList[i];
+                const id = parseInt(ws.id, 10);
+                const winCount = parseInt(ws.windows, 10) || 0;
+                if (!isNaN(id) && id > 0 && winCount > 0) {
+                    map[id] = winCount;
+                }
+            }
+        }
+        if (!(activeId in map)) {
+            map[activeId] = 0;
+        }
+        const ids = Object.keys(map).map(k => parseInt(k, 10)).sort((a, b) => a - b);
+        const out = [];
+        for (let i = 0; i < ids.length; i++) {
+            const id = ids[i];
+            out.push({ id: id, windows: map[id] });
+        }
+        return out;
+    }
+
+    IpcHandler {
+        target: "topbar"
+
+        function refreshWorkspaces(): void {
+            if (!fastProc.running) fastProc.running = true;
+        }
+    }
+
+    Timer {
+        interval: 1000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            barRoot.clockText = Qt.formatTime(new Date(), "hh:mm:ss AP") + " ";
+        }
+    }
+
+    Timer {
+        interval: 2500
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            if (!fastProc.running) fastProc.running = true;
+        }
+    }
+
+    Timer {
+        interval: 5000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            if (!slowProc.running) slowProc.running = true;
+        }
+    }
+
+    Process {
+        id: fastProc
+        command: [
+            "sh", "-c",
+            "ws_active=$(hyprctl activeworkspace -j 2>/dev/null | sed -n 's/.*\"id\"[[:space:]]*:[[:space:]]*\\([0-9]*\\).*/\\1/p'); " +
+            "ws_list=$(hyprctl workspaces -j 2>/dev/null | tr -d '\\n'); " +
+            "mute=$(pamixer --get-mute 2>/dev/null || echo false); " +
+            "vol=$(pamixer --get-volume 2>/dev/null || echo 0); " +
+            "printf '%s\\t%s\\t%s\\t%s\\n' \"${ws_active:-1}\" \"${mute}\" \"${vol}\" \"${ws_list:-[]}\""
+        ]
+        stdout: SplitParser {
+            onRead: line => {
+                const p = line.trim().split("\t");
+                if (p.length >= 3) {
+                    const activeId = parseInt(p[0], 10) || 1;
+                    barRoot.activeWs = activeId;
+                    barRoot.audioMuted = (p[1] === "true");
+                    const vol = parseInt(p[2], 10) || 0;
+                    const ico = barRoot.audioMuted ? "󰝟" : (vol >= 50 ? "" : "");
+                    barRoot.audioText = barRoot.audioMuted ? "󰝟 Muted" : (ico + " " + vol + "%");
+
+                    if (p.length >= 4 && p[3].length > 0) {
+                        try {
+                            const parsed = JSON.parse(p[3]);
+                            barRoot.workspacesModel = barRoot.mergeWorkspaces(parsed, activeId);
+                        } catch (e) {
+                            barRoot.workspacesModel = barRoot.mergeWorkspaces([], activeId);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Process {
+        id: slowProc
+        command: [
+            "sh", "-c",
+            "cpu=$(awk '/^cpu / {u=$2+$4; t=$2+$4+$5; print int(u*100/(t?t:1))}' /proc/stat); " +
+            "mem=$(free | awk '/Mem:/ {printf \"%d\", $3*100/$2}'); " +
+            "temp=$(cat /sys/class/thermal/thermal_zone2/temp /sys/class/thermal/thermal_zone0/temp 2>/dev/null | head -n1 | awk '{printf \"%d\", $1/1000}'); " +
+            "up=$(awk '{s=int($1); d=int(s/86400); h=int((s%86400)/3600); m=int((s%3600)/60); printf \"%dd %dh %dm\", d, h, m}' /proc/uptime); " +
+            "kde=''; " +
+            "if [ -x \"$HOME/.config/waybar/scrips/kdeconnect.sh\" ]; then kde=$(\"$HOME/.config/waybar/scrips/kdeconnect.sh\" 2>/dev/null | sed -n 's/.*\"text\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p'); " +
+            "elif [ -x \"$HOME/.config/waybar/scripts/kdeconnect.sh\" ]; then kde=$(\"$HOME/.config/waybar/scripts/kdeconnect.sh\" 2>/dev/null | sed -n 's/.*\"text\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p'); fi; " +
+            "echo \"${cpu:-0}|${mem:-0}|${temp:-0}|${up}|${kde}\""
+        ]
+        stdout: SplitParser {
+            onRead: line => {
+                const p = line.trim().split("|");
+                if (p.length >= 4) {
+                    const deg = parseInt(p[2], 10) || 0;
+                    barRoot.cpuText = (parseInt(p[0], 10) || 0) + "% ";
+                    barRoot.memText = (parseInt(p[1], 10) || 0) + "% ";
+                    barRoot.tempText = deg + "°C " + barRoot.tempIcon(deg);
+                    barRoot.uptimeShort = p[3];
+                    barRoot.kdeText = p.length >= 5 ? p[4] : "";
+                }
+            }
+        }
+    }
+
+    Process { id: cmdProc }
+    function runCmd(cmd: string): void {
+        cmdProc.command = ["sh", "-c", cmd];
+        cmdProc.running = true;
+    }
+
+    PanelWindow {
+        anchors { top: true; left: true; right: true }
+        implicitHeight: 30
+        margins { top: 4; left: 6; right: 6 }
+        color: "transparent"
+        exclusionMode: ExclusionMode.Exclusive
+        WlrLayershell.layer: WlrLayer.Top
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 15
+            color: barRoot.surfaceColor
+            border.width: 1
+            border.color: barRoot.lineColor
+
+            // IZQUIERDA: workspaces numéricos acumulados + user/uptime + kdeconnect
+            Row {
+                anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
+                spacing: 6
+
+Row {
+    id: wsRow
+    spacing: 4
+    anchors.verticalCenter: parent.verticalCenter
+
+    Repeater {
+        model: barRoot.workspacesModel
+        delegate: Rectangle {
+            id: wsPill
+            required property var modelData
+            readonly property int wsId: modelData.id
+            readonly property int winCount: modelData.windows
+            readonly property bool focused: barRoot.activeWs === wsId
+
+            width: winCount > 1 ? 32 : 24
+            height: 20
+            radius: focused ? 10 : 8
+            scale: focused ? 1.06 : 1.0
+            opacity: 0
+            color: focused ? barRoot.accentColor : barRoot.tileColor
+
+            Component.onCompleted: opacity = 1
+
+            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on radius { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: 160; easing.type: Easing.OutCubic } }
+
+
+                            Row {
+                                anchors.centerIn: parent
+                                spacing: 3
+                                Text {
+                                    text: String(wsId)
+                                    font.family: barRoot.fontFamily
+                                    font.pixelSize: 11
+                                    font.bold: focused
+                                    color: focused ? barRoot.accentTextColor : barRoot.textColor
+                                    Behavior on color { ColorAnimation { duration: 140 } }
+                                }
+                                Text {
+                                    visible: winCount > 1
+                                    text: "·" + winCount
+                                    font.family: barRoot.fontFamily
+                                    font.pixelSize: 10
+                                    color: focused ? barRoot.accentTextColor : barRoot.subTextColor
+                                    Behavior on color { ColorAnimation { duration: 140 } }
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    barRoot.activeWs = wsId;
+                                    barRoot.runCmd("hyprctl dispatch workspace " + wsId + " && qs ipc call topbar refreshWorkspaces");
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 20; radius: 10; color: barRoot.tileColor
+                    width: userTxt.implicitWidth + 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    Text {
+                        id: userTxt
+                        anchors.centerIn: parent
+                        font.family: barRoot.fontFamily
+                        font.pixelSize: 11
+                        color: barRoot.textColor
+                        text: "󰖟 " + barRoot.userName + "  |  󱎫 " + barRoot.uptimeShort
+                    }
+                }
+
+                Rectangle {
+                    visible: barRoot.kdeText.length > 0
+                    height: 20; radius: 10; color: barRoot.tileColor
+                    width: kdeTxt.implicitWidth + 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    Text {
+                        id: kdeTxt
+                        anchors.centerIn: parent
+                        font.family: barRoot.fontFamily
+                        font.pixelSize: 11
+                        color: barRoot.subTextColor
+                        text: barRoot.kdeText
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: barRoot.runCmd("kdeconnect-app || kdeconnect-settings")
+                    }
+                }
+            }
+
+            // CENTRO: group/reloj-notification
+            Rectangle {
+                anchors.centerIn: parent
+                height: 22; radius: 11
+                width: centerRow.implicitWidth + 16
+                color: barRoot.tileColor
+
+                Row {
+                    id: centerRow
+                    anchors.centerIn: parent
+                    spacing: 8
+
+                    Text {
+                        text: barRoot.clockText
+                        font.family: barRoot.fontFamily
+                        font.pixelSize: 11
+                        font.bold: true
+                        color: barRoot.textColor
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    Item {
+                        width: 20; height: 20
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Text {
+                            anchors.centerIn: parent
+                            font.family: barRoot.fontFamily
+                            font.pixelSize: 12
+                            color: barRoot.notifCenter.dndActive ? barRoot.accentColor : barRoot.textColor
+                            text: barRoot.notifCenter.dndActive ? "" : ""
+                        }
+
+                        Rectangle {
+                            visible: barRoot.notifCenter.unreadCount > 0
+                            width: 6; height: 6; radius: 3
+                            color: "#ff4d6d"
+                            anchors { top: parent.top; right: parent.right; margins: 1 }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: mouse => {
+                                if (mouse.button === Qt.RightButton)
+                                    barRoot.notifCenter.dndActive = !barRoot.notifCenter.dndActive;
+                                else
+                                    barRoot.notifCenter.centerOpen = !barRoot.notifCenter.centerOpen;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // DERECHA: pulseaudio, cpu, memory, temperature, power
+            Row {
+                anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                spacing: 5
+
+                Rectangle {
+                    height: 20; radius: 10; color: barRoot.tileColor
+                    width: audTxt.implicitWidth + 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    Text {
+                        id: audTxt
+                        anchors.centerIn: parent
+                        font.family: barRoot.fontFamily
+                        font.pixelSize: 11
+                        color: barRoot.audioMuted ? barRoot.subTextColor : barRoot.textColor
+                        text: barRoot.audioText
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: barRoot.runCmd("pavucontrol")
+                    }
+                }
+
+                Rectangle {
+                    height: 20; radius: 10; color: barRoot.tileColor
+                    width: cpuTxtItem.implicitWidth + 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    Text {
+                        id: cpuTxtItem
+                        anchors.centerIn: parent
+                        font.family: barRoot.fontFamily
+                        font.pixelSize: 11
+                        color: barRoot.textColor
+                        text: barRoot.cpuText
+                    }
+                }
+
+                Rectangle {
+                    height: 20; radius: 10; color: barRoot.tileColor
+                    width: memTxtItem.implicitWidth + 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    Text {
+                        id: memTxtItem
+                        anchors.centerIn: parent
+                        font.family: barRoot.fontFamily
+                        font.pixelSize: 11
+                        color: barRoot.textColor
+                        text: barRoot.memText
+                    }
+                }
+
+                Rectangle {
+                    height: 20; radius: 10; color: barRoot.tileColor
+                    width: tempTxtItem.implicitWidth + 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    Text {
+                        id: tempTxtItem
+                        anchors.centerIn: parent
+                        font.family: barRoot.fontFamily
+                        font.pixelSize: 11
+                        color: barRoot.textColor
+                        text: barRoot.tempText
+                    }
+                }
+
+                Rectangle {
+                    width: 24; height: 20; radius: 10
+                    color: barRoot.accentColor
+                    anchors.verticalCenter: parent.verticalCenter
+                    Text {
+                        anchors.centerIn: parent
+                        font.family: barRoot.fontFamily
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: barRoot.accentTextColor
+                        text: "⏻"
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: barRoot.powerMenu.toggle()
+                    }
+                }
+            }
+        }
+    }
+}

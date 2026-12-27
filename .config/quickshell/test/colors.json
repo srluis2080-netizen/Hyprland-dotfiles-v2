@@ -1,10 +1,10 @@
 {
-  "surface": "#11140f",
-  "surface_container": "#1d211b",
-  "surface_container_highest": "#32362f",
-  "outline_variant": "#43483f",
-  "outline": "#8d9387",
-  "on_surface": "#e1e4da",
-  "primary": "#a6d394",
-  "on_primary": "#13380a"
+  "surface": "#131318",
+  "surface_container": "#201f25",
+  "surface_container_highest": "#35343a",
+  "outline_variant": "#47464f",
+  "outline": "#928f9a",
+  "on_surface": "#e5e1e9",
+  "primary": "#c4c0ff",
+  "on_primary": "#2c2960"
 }

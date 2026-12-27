@@ -63,25 +63,21 @@
 
 "custom/notification": {
     "tooltip": false,
-    "format": "  {} {icon}  ",
-    "format-icons": {
-      "notification": "<span foreground='red'><sup><sup>•</sup></sup></span>",
-      "none": "",
-      "dnd-notification": "<span foreground='red'><sup><sup>•</sup></sup></span>",
-      "dnd-none": "",
-      "inhibited-notification": "<span foreground='red'><sup><sup>•</sup></sup></span>",
-      "inhibited-none": "",
-      "dnd-inhibited-notification": "<span foreground='red'><sup><sup>•</sup></sup></span>",
-      "dnd-inhibited-none": ""
-    },
-
+    "format": " {icon} {text} ",
+    "interval": 2,
     "return-type": "json",
-    "exec-if": "which swaync-client",
-    "exec": "swaync-client -swb",
-    "on-click": "swaync-client -t -sw",
-    "on-click-right": "swaync-client -d -sw",
-    "escape": true
+    "exec-if": "which qs",
+    "exec": "$HOME/.config/waybar/scrips/qs-notif-status.sh",
+    "format-icons": {
+        "notification": " •",
+        "none": "",
+        "dnd-notification": " •",
+        "dnd-none": ""
+    },
+    "on-click": "qs ipc call notifications toggleCenter",
+    "on-click-right": "qs ipc call notifications toggleDnd"
 },
+
 
     "custom/nightlight": {
         "format": "󰛨",
@@ -175,14 +171,9 @@
     "format": "⏻",
     "icon-size": 10,
     "tooltip": false,
-    "menu": "on-click",
-    "menu-file": "/home/srluis2080/.config/waybar/power_menu.xml",
-    "menu-actions": {
-        "shutdown": "zenity --question --text='¿Seguro que quieres apagar?' --title='Salida' && systemctl poweroff -i",
-        "logout":"zenity --question --text='¿Seguro que quieres cerrar sesion?' --title='Salida' && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'",
-        "reboot": "zenity --question --text='¿Seguro que quieres reiniciar?' --title='Salida' && systemctl reboot",
-        "suspend": "zenity --question --text='¿Seguro que quieres suspender?' --title='Salida' && systemctl suspend",
-        "hibernate": "zenity --question --text='¿Seguro que quieres hibernar?' --title='Salida' && systemctl hibernate"          
+    "on-click": "qs ipc call power toggle"
+},
+
     }
 },
     "bluetooth": {
