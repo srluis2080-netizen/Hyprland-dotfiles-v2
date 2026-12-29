@@ -2,14 +2,14 @@
 
 |-Material You / Material Expressive-|
 
-Configuración personal de **Hyprland** para **Arch Linux / CachyOS**, centrada en **Quickshell** (con `NotificationServer` nativo sin `swaync`), **Waybar** y sincronización dinámica de colores con **Matugen**[cite: 3, 6, 7, 8].
+Configuración personal de **Hyprland** para **Arch Linux / CachyOS**, centrada en **Quickshell** (con `NotificationServer` nativo sin `swaync`), **Waybar** y sincronización dinámica de colores con **Matugen**.
 
 ---
 
 ## Novedades actuales
-- **Notificaciones y control en Quickshell (`NotificationCenter.qml`):** control exclusivo de `org.freedesktop.Notifications` (sin `swaync`), popups flotantes con badges en galleta y barra de vida de 5 s, toggle de *Do not Disturb*, volumen asimétrico y reproductor MPRIS con onda dinámica[cite: 3, 7, 8].
-- **Sincronización con Matugen:** lectura de `theme.conf` (`FileView` + `parseThemeConf`) para alinear paneles, bordes y acentos, más estado JSON en `$XDG_RUNTIME_DIR/qs-notif-state.json` para Waybar[cite: 3, 8].
-- **Estética Expressive:** widgets, dashboard y cajón lateral unificados bajo una misma identidad visual[cite: 3, 6, 7].
+- **Notificaciones y control en Quickshell (`NotificationCenter.qml`):** control exclusivo de `org.freedesktop.Notifications` (sin `swaync`), popups flotantes con badges en galleta y barra de vida de 5 s, toggle de *Do not Disturb*, volumen asimétrico y reproductor MPRIS con onda dinámica.
+- **Sincronización con Matugen:** lectura de `theme.conf` (`FileView` + `parseThemeConf`) para alinear paneles, bordes y acentos, más estado JSON en `$XDG_RUNTIME_DIR/qs-notif-state.json` para Waybar.
+- **Estética Expressive:** widgets, dashboard y cajón lateral unificados bajo una misma identidad visual.
 
 ---
 
@@ -27,8 +27,8 @@ Configuración personal de **Hyprland** para **Arch Linux / CachyOS**, centrada 
 ### Launcher de apps (Fuzzel)
 <img width="1600" height="900" alt="Fuzzel" src="./Screenshots/Fuzzel.png" />
 
-### Pantalla de bloqueo (Hyprlock)
-<img width="1600" height="900" alt="Lockscreen" src="./Screenshots/Loockscreen.png" />
+### Pantalla de bloqueo (Quickshell)
+<img width="1600" height="900" alt="Lockscreen" src="./Screenshots/LoockScreen.png" />
 
 ---
 
