@@ -28,7 +28,13 @@ Configuración personal de **Hyprland** para **Arch Linux / CachyOS**, centrada 
 <img width="1600" height="900" alt="Fuzzel" src="./Screenshots/Fuzzel.png" />
 
 ### Pantalla de bloqueo (Quickshell)
-<img width="1600" height="900" alt="Lockscreen" src="./Screenshots/LoockScreen.png" />
+<img width="1600" height="900" alt="Lockscreen" src="./Screenshots/LockScreen.png" />
+
+### Power Menu (Quickshell)
+<img width="1600" height="900" alt="Powermenu" src="./Screenshots/PowerMenu.png" />
+
+### SDDM (Quickshell)
+<img width="1600" height="900" alt="SDDM" src="./Screenshots/Sddm.png" />
 
 ---
 

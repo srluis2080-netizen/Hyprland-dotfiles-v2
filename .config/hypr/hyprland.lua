@@ -102,7 +102,7 @@ hl.device({
 local mainMod = "SUPER" -- Sets "Windows" key as main modifier
 
 
-hl.bind("PRINT", hl.dsp.exec_cmd("qs ipc call materialshot region"))
+hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd("qs ipc call materialshot region"))
 hl.bind("CONTROL + Print", hl.dsp.exec_cmd("qs ipc call materialshot window"))
 hl.bind("SUPER + Print", hl.dsp.exec_cmd("qs ipc call materialshot output"))
 hl.bind("ALT + V",hl.dsp.exec_cmd("qs ipc call clip toggle"))

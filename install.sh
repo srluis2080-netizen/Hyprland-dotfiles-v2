@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Instalador de dotfiles - srluis2080
-# Uso: ./install.sh [--sin-paquetes] [-h]
+# Instalador de dotfiles (Material You / Expressive) - srluis2080
+# Uso: ./install.sh [--sin-paquetes] [--sin-sddm] [-h]
 
 set -Eeuo pipefail
 trap 'echo -e "\n${ROJO:-}[ERROR] El script fallo en la linea $LINENO.${NC:-}" >&2' ERR
@@ -17,16 +17,19 @@ paso()  { echo -e "\n${AMARILLO}[$1/$TOTAL_PASOS] $2${NC}"; }
 aviso() { echo -e "${AMARILLO}  ! $*${NC}"; }
 ok()    { echo -e "${VERDE}$*${NC}"; }
 
-TOTAL_PASOS=5
+TOTAL_PASOS=6
 INSTALAR_PAQUETES=1
+INSTALAR_SDDM=1
 
 # ── Argumentos ─────────────────────────────────────────
 for arg in "$@"; do
     case "$arg" in
         --sin-paquetes) INSTALAR_PAQUETES=0 ;;
+        --sin-sddm)     INSTALAR_SDDM=0 ;;
         -h|--help)
-            echo "Uso: $0 [--sin-paquetes]"
+            echo "Uso: $0 [--sin-paquetes] [--sin-sddm]"
             echo "  --sin-paquetes   Omite la instalacion de paquetes (solo copia configuraciones)"
+            echo "  --sin-sddm       Omite la instalacion del tema de SDDM"
             exit 0
             ;;
         *) echo "Opcion desconocida: $arg" >&2; exit 1 ;;
@@ -39,7 +42,6 @@ if [ "$EUID" -eq 0 ]; then
     exit 1
 fi
 
-# Directorio del repositorio (funciona sin importar desde donde lo llames)
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if [ ! -d "$DOTFILES_DIR/.config" ]; then
@@ -47,28 +49,30 @@ if [ ! -d "$DOTFILES_DIR/.config" ]; then
     exit 1
 fi
 
-info "=========================================="
-info "   Instalador de Dotfiles - srluis2080    "
-info "=========================================="
+info "==================================================="
+info "   Instalador Material You Dotfiles - srluis2080   "
+info "==================================================="
 
 # ── 1. Paquetes ────────────────────────────────────────
-# Repos oficiales. Si alguno no esta (por ejemplo eww, que es del AUR),
-# se instala con el ayudante de AUR.
 PAQUETES=(
     hyprland
+    quickshell
     waybar
-    swaync
+    matugen
     fuzzel
     kitty
-    eww
     thunar
     btop
     cava
     fastfetch
     fish
     yazi
-    ttf-jetbrains-mono-nerd
-    # Dependencias de los widgets de eww
+    # SDDM y modulos Qt6 para temas QML
+    sddm
+    qt6-5compat
+    qt6-declarative
+    qt6-svg
+    # Utilidades y dependencias de Quickshell / scripts
     playerctl
     ddcutil
     grim
@@ -79,20 +83,22 @@ PAQUETES=(
     bluez-utils       # bluetoothctl
     pavucontrol
     hyprsunset
+    swww
+    waypaper
     curl
+    jq
+    ttf-jetbrains-mono-nerd
     noto-fonts
 )
 
 instalar_paquetes() {
     if ! command -v pacman >/dev/null 2>&1; then
-        aviso "pacman no encontrado: omito la instalacion de paquetes (solo para Arch)."
+        aviso "pacman no encontrado: omito la instalacion de paquetes (solo para Arch/CachyOS)."
         return 0
     fi
 
     local oficiales=() aur=() p
     for p in "$@"; do
-        # pacman -T devuelve 0 si ya esta instalado o si lo provee otro paquete
-        # (por ejemplo eww-git provee eww): en ese caso no hay que tocarlo
         if pacman -T "$p" >/dev/null 2>&1; then
             continue
         elif pacman -Si "$p" >/dev/null 2>&1; then
@@ -116,20 +122,19 @@ instalar_paquetes() {
             echo "  Paquetes del AUR con $helper: ${aur[*]}"
             "$helper" -S --needed --noconfirm "${aur[@]}"
         else
-            aviso "No estan en los repos oficiales y no hay paru/yay: ${aur[*]}"
-            aviso "Instalalos a mano desde el AUR (para eww puedes usar eww o eww-git)."
+            aviso "No estan en repos oficiales y no hay paru/yay: ${aur[*]}"
+            aviso "Instalalos manualmente desde AUR (ej. quickshell-git o matugen-bin)."
         fi
     fi
 }
 
 if [ "$INSTALAR_PAQUETES" -eq 1 ]; then
-    paso 1 "Instalando paquetes necesarios..."
+    paso 1 "Instalando paquetes necesarios (Hyprland, Quickshell, Matugen, SDDM)..."
     instalar_paquetes "${PAQUETES[@]}"
 else
     paso 1 "Instalacion de paquetes omitida (--sin-paquetes)"
 fi
 
-# Activar nullglob/dotglob: incluye archivos ocultos y no falla si no hay coincidencias
 shopt -s nullglob dotglob
 
 # ── 2. Respaldo ────────────────────────────────────────
@@ -146,35 +151,47 @@ for ruta in "$DOTFILES_DIR"/.config/*; do
     fi
 done
 
-# Si no habia nada que respaldar, no dejes una carpeta vacia
 rmdir "$BACKUP_DIR" 2>/dev/null && BACKUP_DIR="" || true
 
-# ── 3. Configuraciones ─────────────────────────────────
-paso 3 "Copiando configuraciones a ~/.config..."
+# ── 3. Configuraciones y Temas GTK ─────────────────────
+paso 3 "Copiando configuraciones (~/.config) y temas GTK (~/.themes)..."
 mkdir -p "$HOME/.config"
 cp -rf --preserve=mode "$DOTFILES_DIR/.config/." "$HOME/.config/"
 
-# Los scripts dentro de las configuraciones (eww, waybar, hypr...) deben ser ejecutables
 for nombre in "${NOMBRES[@]}"; do
     if [ -d "$HOME/.config/$nombre" ]; then
         find "$HOME/.config/$nombre" -type f -name '*.sh' -exec chmod +x {} +
     fi
 done
 
+if [ -d "$DOTFILES_DIR/.themes" ]; then
+    mkdir -p "$HOME/.themes"
+    cp -rf --preserve=mode "$DOTFILES_DIR/.themes/." "$HOME/.themes/"
+    echo "  Temas GTK 3/4 instalados en ~/.themes."
+fi
+
 # ── 4. Scripts personales ──────────────────────────────
 paso 4 "Instalando scripts personales en ~/.local/bin..."
-if [ -d "$DOTFILES_DIR/scripts" ]; then
+SCRIPTS_SRC=""
+for cand in "$DOTFILES_DIR/scripts" "$DOTFILES_DIR/Scrips"; do
+    if [ -d "$cand" ]; then
+        SCRIPTS_SRC="$cand"
+        break
+    fi
+done
+
+if [ -n "$SCRIPTS_SRC" ]; then
     mkdir -p "$HOME/.local/bin"
     while IFS= read -r -d '' f; do
-        rel="${f#"$DOTFILES_DIR/scripts/"}"
+        rel="${f#"$SCRIPTS_SRC/"}"
         install -Dm755 "$f" "$HOME/.local/bin/$rel"
-    done < <(find "$DOTFILES_DIR/scripts" -type f -print0)
+    done < <(find "$SCRIPTS_SRC" -type f -print0)
+    echo "  Scripts instalados desde $(basename "$SCRIPTS_SRC")."
 else
-    echo "  (no hay carpeta scripts, omitido)"
+    echo "  (no hay carpeta de scripts, omitido)"
 fi
 
 # ── 5. Fuentes ─────────────────────────────────────────
-# fontconfig NO escanea ~/.config/fonts: las fuentes van en ~/.local/share/fonts
 paso 5 "Instalando fuentes personalizadas..."
 FUENTES_COPIADAS=0
 for origen in "$DOTFILES_DIR/fonts" "$DOTFILES_DIR/.config/fonts"; do
@@ -194,6 +211,23 @@ else
     echo "  (no hay carpeta fonts, omitido)"
 fi
 
+# ── 6. Tema SDDM Material You ──────────────────────────
+if [ "$INSTALAR_SDDM" -eq 1 ]; then
+    paso 6 "Instalando y activando tema SDDM Material You (requiere sudo)..."
+    SDDM_SRC="$DOTFILES_DIR/sddm/material-you"
+    if [ -d "$SDDM_SRC" ]; then
+        sudo mkdir -p /usr/share/sddm/themes/material-you
+        sudo cp -rf --preserve=mode "$SDDM_SRC/." /usr/share/sddm/themes/material-you/
+        sudo mkdir -p /etc/sddm.conf.d
+        printf "[Theme]\nCurrent=material-you\n" | sudo tee /etc/sddm.conf.d/theme.conf >/dev/null
+        ok "  Tema 'material-you' aplicado en /etc/sddm.conf.d/theme.conf."
+    else
+        aviso "No se encontro $SDDM_SRC, omitiendo tema SDDM."
+    fi
+else
+    paso 6 "Instalacion de SDDM omitida (--sin-sddm)"
+fi
+
 # ── Avisos finales ─────────────────────────────────────
 echo
 ok "Instalacion completada."
@@ -211,8 +245,13 @@ if command -v locale >/dev/null 2>&1 && ! locale -a 2>/dev/null | grep -qi '^es_
     aviso "Descomenta 'es_ES.UTF-8 UTF-8' en /etc/locale.gen y ejecuta: sudo locale-gen"
 fi
 
-if command -v systemctl >/dev/null 2>&1 && ! systemctl is-enabled bluetooth.service >/dev/null 2>&1; then
-    aviso "El servicio de Bluetooth no esta activo. Para bluetoothctl: sudo systemctl enable --now bluetooth"
+if command -v systemctl >/dev/null 2>&1; then
+    if ! systemctl is-enabled bluetooth.service >/dev/null 2>&1; then
+        aviso "El servicio de Bluetooth no esta activo: sudo systemctl enable --now bluetooth"
+    fi
+    if [ "$INSTALAR_SDDM" -eq 1 ] && ! systemctl is-enabled sddm.service >/dev/null 2>&1; then
+        aviso "SDDM no esta habilitado como gestor de sesion: sudo systemctl enable sddm"
+    fi
 fi
 
-info "Reinicia tu sesion de Hyprland para aplicar todos los cambios."
+info "Reinicia tu sesion (o ejecuta matugen con tu wallpaper) para aplicar todos los cambios." 
